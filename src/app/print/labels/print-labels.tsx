@@ -1,0 +1,103 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, CheckCheck, Printer } from "lucide-react";
+import { toast } from "sonner";
+import { markLabelsPrinted } from "@/app/actions/labels";
+import { Label, TEMPLATES, type CodeType, type LabelItem, type LabelTemplate } from "@/components/labels";
+import { useLang, useT } from "@/components/lang";
+import { Button } from "@/components/ui";
+import type { Lang } from "@/lib/i18n";
+
+export function PrintLabels({
+  items,
+  template,
+  code,
+  showPrice,
+  shopName,
+  printLang,
+}: {
+  items: LabelItem[];
+  template: LabelTemplate;
+  code: CodeType;
+  showPrice: boolean;
+  shopName: string;
+  printLang: Lang;
+}) {
+  const router = useRouter();
+  const tr = useT();
+  const lang = useLang();
+  const [pending, start] = useTransition();
+  const [marked, setMarked] = useState(false);
+  const t = TEMPLATES[template];
+
+  useEffect(() => {
+    const style = document.createElement("style");
+    style.textContent = `${t.page}
+      @media print {
+        html, body { background: #fff !important; }
+        .label-sheet { padding: 0 !important; gap: 0 !important; background: none !important; }
+        .label-sheet .label-box { box-shadow: none !important; outline: none !important; }
+        .label-sheet.single .label-box { break-after: page; page-break-after: always; }
+      }`;
+    document.head.appendChild(style);
+    // give barcodes a moment to draw, then open the print dialog once
+    const timer = setTimeout(() => items.length && window.print(), 700);
+    return () => {
+      clearTimeout(timer);
+      style.remove();
+    };
+  }, [t.page, items.length]);
+
+  function mark() {
+    start(async () => {
+      const res = await markLabelsPrinted(items.map((i) => i.id));
+      if (!res.ok) return void toast.error(res.error);
+      setMarked(true);
+      toast.success(tr(`${res.data!.count} item(s) marked “label printed”`, `${res.data!.count} आइटम “लेबल छपा” मार्क हुए`));
+    });
+  }
+
+  return (
+    <div className="min-h-dvh bg-canvas">
+      <div className="no-print sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface/90 px-4 py-3 backdrop-blur">
+        <Button variant="ghost" onClick={() => router.push("/barcode")}>
+          <ArrowLeft /> {tr("Barcode", "बारकोड")}
+        </Button>
+        <div className="text-[13.5px] text-ink-2">
+          {items.length} {tr("labels", "लेबल")} · {t.name[lang]} · <span className="num">{t.size[lang]}</span>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={mark} disabled={pending || marked || !items.length}>
+            <CheckCheck /> {marked ? tr("Marked", "मार्क हो गया") : tr("Printed — mark them", "छप गए — मार्क करें")}
+          </Button>
+          <Button onClick={() => window.print()} disabled={!items.length}>
+            <Printer /> {tr("Print", "प्रिंट")}
+          </Button>
+        </div>
+      </div>
+
+      <div className="no-print mx-auto max-w-3xl px-4 pt-3 text-center text-[12.5px] text-muted">
+        {tr(
+          `In the print dialog set paper size “${template === "a4" ? "A4" : t.size.en}”, margins “None”, scale 100%.`,
+          `प्रिंट डायलॉग में पेपर साइज़ “${template === "a4" ? "A4" : t.size.en}” और मार्जिन “कोई नहीं / None” रखें, स्केल 100%।`,
+        )}
+      </div>
+
+      <div
+        className={
+          template === "a4"
+            ? "label-sheet mx-auto grid w-[210mm] grid-cols-3 justify-center bg-white p-[8.5mm_0] print:w-auto"
+            : "label-sheet single flex flex-col items-center gap-3 p-6"
+        }
+      >
+        {items.map((it) => (
+          <div key={it.id} className={template === "a4" ? "" : "shadow-[0_4px_14px_-6px_rgb(0_0_0/0.35)] ring-1 ring-black/10 print:shadow-none print:ring-0"}>
+            <Label lang={printLang} item={it} template={template} code={code} shopName={shopName} showPrice={showPrice} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

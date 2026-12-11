@@ -1,0 +1,179 @@
+import "server-only";
+import { and, asc, desc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm";
+import { getDb } from "@/db";
+import { items, type Item } from "@/db/schema";
+import type { PricingBasis } from "@/lib/calc";
+import { categoriesMatching } from "@/lib/categories";
+import { requireUser, type CurrentUser } from "./auth";
+
+/** purchase price and supplier cost are owner-only: strip them for staff */
+export function forViewer<T extends Partial<Item>>(item: T, user: CurrentUser): T {
+  if (user.isOwner) return item;
+  return {
+    ...item,
+    purchaseRateKg: null,
+    purchaseLabourG: null,
+    purchasePrice: null,
+    purchaseBillNo: "",
+  };
+}
+
+export type ItemFilter = {
+  q?: string;
+  status?: "stock" | "sold" | "all";
+  category?: string;
+  limit?: number;
+};
+
+function whereFor(f: ItemFilter): SQL | undefined {
+  const conds: SQL[] = [];
+  if (f.status && f.status !== "all") conds.push(eq(items.status, f.status));
+  if (f.category) conds.push(eq(items.category, f.category));
+  const q = f.q?.trim();
+  if (q) {
+    const like = `%${q.replace(/[%_\\]/g, (m) => "\\" + m)}%`;
+    // a category typed in Hindi (पायल) also finds items stored in English (Payal)
+    const cats = categoriesMatching(q);
+    conds.push(
+      or(
+        ilike(items.tag, like),
+        ilike(items.name, like),
+        ilike(items.supplier, like),
+        ilike(items.category, like),
+        ...(cats.length ? [inArray(items.category, cats)] : []),
+      )!,
+    );
+  }
+  return conds.length ? and(...conds) : undefined;
+}
+
+export type ListItem = Pick<
+  Item,
+  | "id"
+  | "tag"
+  | "category"
+  | "name"
+  | "pcs"
+  | "netWt"
+  | "fineWt"
+  | "purity"
+  | "labourType"
+  | "labour"
+  | "stoneCharge"
+  | "fixedSalePrice"
+  | "thumbUrl"
+  | "status"
+  | "billNo"
+  | "supplier"
+  | "createdAt"
+>;
+
+export async function listItems(f: ItemFilter) {
+  await requireUser();
+  const db = await getDb();
+  const limit = Math.min(Math.max(f.limit ?? 60, 1), 2000);
+  const rows = await db
+    .select({
+      id: items.id,
+      tag: items.tag,
+      category: items.category,
+      name: items.name,
+      pcs: items.pcs,
+      netWt: items.netWt,
+      fineWt: items.fineWt,
+      purity: items.purity,
+      labourType: items.labourType,
+      labour: items.labour,
+      stoneCharge: items.stoneCharge,
+      fixedSalePrice: items.fixedSalePrice,
+      thumbUrl: items.thumbUrl,
+      status: items.status,
+      billNo: items.billNo,
+      supplier: items.supplier,
+      createdAt: items.createdAt,
+    })
+    .from(items)
+    .where(whereFor(f))
+    .orderBy(desc(items.id))
+    .limit(limit + 1);
+  return { rows: rows.slice(0, limit), hasMore: rows.length > limit };
+}
+
+/** totals for the filtered list; value uses the same rounding as salePrice() */
+export async function itemTotals(f: ItemFilter, rateKg: number, basis: PricingBasis) {
+  const user = await requireUser();
+  const db = await getDb();
+  const w = basis === "net" ? sql`${items.netWt}` : sql`${items.fineWt}`;
+  const [t] = await db
+    .select({
+      count: sql<number>`count(*)::int`,
+      pcs: sql<number>`coalesce(sum(${items.pcs}),0)::int`,
+      net: sql<number>`coalesce(sum(${items.netWt}),0)::float8`,
+      fine: sql<number>`coalesce(sum(${items.fineWt}),0)::float8`,
+      value: sql<number>`coalesce(sum(case when coalesce(${items.fixedSalePrice},0) > 0 then round(${items.fixedSalePrice})
+        else round(${w} * ${rateKg}::numeric / 1000)
+           + round(case when ${items.labourType} = 'fixed' then ${items.labour} else ${items.netWt} * ${items.labour} end)
+           + round(${items.stoneCharge}) end),0)::float8`,
+      cost: sql<number>`coalesce(sum(${items.purchasePrice}),0)::float8`,
+      missingCost: sql<number>`count(*) filter (where ${items.purchasePrice} is null)::int`,
+    })
+    .from(items)
+    .where(whereFor(f));
+  return user.isOwner ? t : { ...t, cost: 0, missingCost: 0 };
+}
+
+export async function getItem(id: number) {
+  const user = await requireUser();
+  const db = await getDb();
+  const [row] = await db.select().from(items).where(eq(items.id, id));
+  return row ? forViewer(row, user) : null;
+}
+
+export async function getItemByTag(tag: string) {
+  const user = await requireUser();
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(items)
+    .where(sql`upper(${items.tag}) = upper(${tag.trim()})`);
+  return row ? forViewer(row, user) : null;
+}
+
+export async function supplierNames(): Promise<string[]> {
+  await requireUser();
+  const db = await getDb();
+  const rows = await db
+    .selectDistinct({ s: items.supplier })
+    .from(items)
+    .where(ne(items.supplier, ""))
+    .orderBy(asc(items.supplier))
+    .limit(300);
+  return rows.map((r) => r.s);
+}
+
+export async function recentCategories(): Promise<string[]> {
+  await requireUser();
+  const db = await getDb();
+  const rows = await db
+    .select({ c: items.category, last: sql<number>`max(${items.id})` })
+    .from(items)
+    .groupBy(items.category)
+    .orderBy(desc(sql`max(${items.id})`))
+    .limit(8);
+  return rows.map((r) => r.c);
+}
+
+export function formatTag(prefix: string, n: number): string {
+  return `${prefix}${String(n).padStart(4, "0")}`;
+}
+
+export async function categoryCounts() {
+  await requireUser();
+  const db = await getDb();
+  return db
+    .select({ category: items.category, count: sql<number>`count(*)::int` })
+    .from(items)
+    .where(eq(items.status, "stock"))
+    .groupBy(items.category)
+    .orderBy(desc(sql`count(*)`));
+}

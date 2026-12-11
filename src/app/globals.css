@@ -1,0 +1,150 @@
+@import "tailwindcss";
+
+/* ───────────────────────── Design tokens ─────────────────────────
+   Warm ivory canvas, ink text, a deep maroon accent and antique-gold
+   hairlines. Silver tones are reserved for the rate chip and badges. */
+
+@theme {
+  --font-sans: var(--font-latin), var(--font-body), system-ui, sans-serif;
+  --font-display: var(--font-latin-display), var(--font-serif), Georgia, serif;
+
+  --color-canvas: #f3f4f8;
+  --color-surface: #ffffff;
+  --color-surface-2: #f8f9fc;
+  --color-line: #e2e5ee;
+  --color-line-strong: #cdd2df;
+
+  --color-ink: #141833;
+  --color-ink-2: #373c57;
+  /* darker than before so small text stays readable in a bright shop */
+  --color-muted: #61677f;
+
+  --color-brand: #1e2559;
+  --color-brand-700: #151a44;
+  --color-brand-50: #eef0fa;
+  --color-brand-100: #dbe0f4;
+
+  --color-gold: #55678f;
+  --color-gold-50: #edf1f8;
+
+  --color-silver: #8f99a5;
+  --color-silver-50: #f1f3f6;
+
+  --color-success: #2e7a4e;
+  --color-success-50: #eaf4ee;
+  --color-warn: #a86400;
+  --color-warn-50: #fdf3e0;
+  --color-danger: #b3261e;
+  --color-danger-50: #fcecea;
+
+  --radius-card: 1.125rem;
+
+  --shadow-soft: 0 1px 2px rgb(20 24 51 / 0.05), 0 4px 16px -6px rgb(20 24 51 / 0.10);
+  --shadow-lift: 0 2px 4px rgb(20 24 51 / 0.06), 0 18px 40px -16px rgb(20 24 51 / 0.26);
+
+  --animate-fade-up: fade-up 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-sheet-up: sheet-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes sheet-up {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+    font-feature-settings: "kern";
+  }
+  ::selection {
+    background: var(--color-brand-100);
+  }
+  :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-brand) 55%, transparent);
+    outline-offset: 2px;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
+  dialog::backdrop {
+    background: rgb(16 16 42 / 0.42);
+    backdrop-filter: blur(2px);
+  }
+}
+
+@layer utilities {
+  /* numbers line up in columns: weights, money, tags */
+  .num {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .hairline-gold {
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--color-gold) 55%, transparent),
+      transparent
+    );
+  }
+  .silver-sheen {
+    background-image: linear-gradient(135deg, #fbfcfd 0%, #e9edf1 48%, #f7f8fa 100%);
+  }
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  .pb-safe {
+    padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+  }
+}
+
+/* print: the app shell disappears, only .print-only content is printed */
+.print-only {
+  display: none;
+}
+@media print {
+  body {
+    background: #fff !important;
+  }
+  .no-print,
+  .screen-only {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .app-shell {
+    display: block !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+}

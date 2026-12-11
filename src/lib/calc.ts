@@ -1,0 +1,95 @@
+/**
+ * All pricing formulas from SPEC.md, in one place.
+ *
+ *  - Silver rate R is ₹ per kg of pure (999) silver.
+ *  - Weights are grams to 3 decimals; money is rounded to whole rupees.
+ *  - Net = Gross − Less;  Fine = Net × Purity / 100
+ *  - Sale = Silver + Labour + Stone, where Silver = Fine × R / 1000
+ *    (or Net × R / 1000 when the shop prices on net weight — see PricingBasis)
+ *  - Purchase = Fine × R_purchase / 1000 + Net × PurchaseLabourPerGram
+ *  - Old silver = Weight × Tunch / 100 × R / 1000
+ */
+
+export type PricingBasis = "fine" | "net";
+export type LabourType = "per_gram" | "fixed";
+
+/** round to 3 decimals (grams) without binary float surprises like 1.0005 → 1.000 */
+export function r3(x: number): number {
+  if (!Number.isFinite(x)) return 0;
+  return Math.round((x + Number.EPSILON) * 1000) / 1000;
+}
+
+/** round to whole rupees (half away from zero) */
+export function rupee(x: number): number {
+  if (!Number.isFinite(x)) return 0;
+  const r = Math.round(Math.abs(x) + 1e-9);
+  return x < 0 ? -r : r;
+}
+
+export function num(v: unknown): number {
+  if (typeof v === "number") return Number.isFinite(v) ? v : 0;
+  if (typeof v === "string" && v.trim() !== "") {
+    const n = Number(v.replace(/,/g, ""));
+    return Number.isFinite(n) ? n : 0;
+  }
+  return 0;
+}
+
+export function weights(gross: number, less: number, purity: number) {
+  const net = r3(Math.max(0, num(gross) - num(less)));
+  const fine = r3((net * num(purity)) / 100);
+  return { net, fine };
+}
+
+/** weight the silver value is computed on, per the shop's pricing basis */
+export function pricedWeight(net: number, fine: number, basis: PricingBasis): number {
+  return basis === "net" ? net : fine;
+}
+
+export type PriceInput = {
+  netWt: number;
+  fineWt: number;
+  labourType: LabourType | string;
+  labour: number;
+  stoneCharge: number;
+  fixedSalePrice?: number | null;
+};
+
+export type SaleBreakdown = {
+  silver: number;
+  labour: number;
+  stone: number;
+  total: number;
+  /** true when the item's fixed sale price replaced the formula */
+  fixed: boolean;
+};
+
+export function salePrice(item: PriceInput, rateKg: number, basis: PricingBasis = "fine"): SaleBreakdown {
+  const fixedPrice = item.fixedSalePrice;
+  if (fixedPrice != null && num(fixedPrice) > 0) {
+    const total = rupee(num(fixedPrice));
+    return { silver: 0, labour: 0, stone: 0, total, fixed: true };
+  }
+  const w = pricedWeight(num(item.netWt), num(item.fineWt), basis);
+  const silver = rupee((w * num(rateKg)) / 1000);
+  const labour = rupee(
+    item.labourType === "fixed" ? num(item.labour) : num(item.netWt) * num(item.labour),
+  );
+  const stone = rupee(num(item.stoneCharge));
+  return { silver, labour, stone, total: silver + labour + stone, fixed: false };
+}
+
+export function purchasePrice(
+  input: { netWt: number; fineWt: number; purchaseRateKg: number; purchaseLabourG: number },
+  basis: PricingBasis = "fine",
+): number {
+  const w = pricedWeight(num(input.netWt), num(input.fineWt), basis);
+  return rupee((w * num(input.purchaseRateKg)) / 1000 + num(input.netWt) * num(input.purchaseLabourG));
+}
+
+export const PURITY_PRESETS = [99.9, 92.5, 90, 80, 75, 70, 60] as const;
+
+/** ₹/kg → ₹/g, shown next to the rate */
+export function perGram(rateKg: number): number {
+  return Math.round(num(rateKg) / 10) / 100;
+}

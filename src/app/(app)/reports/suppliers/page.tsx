@@ -1,0 +1,101 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Lock } from "lucide-react";
+import { Card, EmptyState } from "@/components/ui";
+import { fmtDate, grams, rs } from "@/lib/format";
+import { isYmd } from "@/lib/dates";
+import { requireUser } from "@/server/auth";
+import { makeT } from "@/lib/i18n";
+import { supplierPurchases } from "@/server/reports";
+import { DateRange, ReportsHeader } from "../shared";
+
+export const metadata: Metadata = { title: "Suppliers" };
+
+export default async function SuppliersPage({ searchParams }: PageProps<"/reports/suppliers">) {
+  const sp = await searchParams;
+  const user = await requireUser();
+  const t = makeT(user.lang);
+  if (!user.isOwner) {
+    return (
+      <>
+        <ReportsHeader title={t("Purchases by supplier", "सप्लायर के हिसाब से खरीद")} />
+        <Card>
+          <EmptyState
+            icon={<Lock />}
+            title={t("Owner only", "सिर्फ़ मालिक के लिए")}
+            text={t("Only the owner can see purchase prices.", "खरीद की कीमतें सिर्फ़ मालिक देख सकते हैं।")}
+          />
+        </Card>
+      </>
+    );
+  }
+  const from = isYmd(sp.from) ? sp.from : "";
+  const to = isYmd(sp.to) ? sp.to : "";
+  const rows = await supplierPurchases(from || undefined, to || undefined);
+
+  return (
+    <>
+      <ReportsHeader
+        title={t("Purchases by supplier", "सप्लायर के हिसाब से खरीद")}
+        subtitle={
+          from || to
+            ? `${t("Purchase date", "खरीद तारीख")} ${fmtDate(from)} – ${fmtDate(to)}`
+            : t("All items (sold and in stock)", "सभी आइटम (बिके और स्टॉक वाले)")
+        }
+      />
+      <DateRange path="/reports/suppliers" from={from} to={to} />
+      <Card className="overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="num w-full min-w-[700px] text-[13.5px]">
+            <thead>
+              <tr className="border-b border-line bg-surface-2 text-left text-[12px] text-muted">
+                <th className="px-5 py-2.5 font-medium">{t("Supplier / karigar", "सप्लायर / कारीगर")}</th>
+                <th className="px-3 py-2.5 text-right font-medium">{t("Items", "आइटम")}</th>
+                <th className="px-3 py-2.5 text-right font-medium">{t("In stock", "स्टॉक में")}</th>
+                <th className="px-3 py-2.5 text-right font-medium">{t("Net (g)", "नेट")}</th>
+                <th className="px-3 py-2.5 text-right font-medium">{t("Fine (g)", "फाइन")}</th>
+                <th className="px-3 py-2.5 text-right font-medium">{t("Total cost", "खरीद कुल")}</th>
+                <th className="px-5 py-2.5 text-right font-medium">{t("Last purchase", "अंतिम खरीद")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {rows.map((r) => (
+                <tr key={r.supplier} className="hover:bg-surface-2">
+                  <td className="px-5 py-2.5">
+                    {r.supplier === "—" ? (
+                      <span className="text-muted">{t("No name entered", "नाम नहीं लिखा")}</span>
+                    ) : (
+                      <Link href={`/goods?status=all&q=${encodeURIComponent(r.supplier)}`} className="font-medium hover:text-brand">
+                        {r.supplier}
+                      </Link>
+                    )}
+                  </td>
+                  <td className="px-3 py-2.5 text-right">{r.count}</td>
+                  <td className="px-3 py-2.5 text-right">{r.inStock}</td>
+                  <td className="px-3 py-2.5 text-right">{grams(r.net, false)}</td>
+                  <td className="px-3 py-2.5 text-right">{grams(r.fine, false)}</td>
+                  <td className="px-3 py-2.5 text-right font-semibold">
+                    {rs(r.cost)}
+                    {r.missingCost > 0 && (
+                      <div className="text-[11px] font-normal text-muted">
+                        {r.missingCost} {t("without cost", "बिना कीमत")}
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-5 py-2.5 text-right text-ink-2">{fmtDate(r.lastDate)}</td>
+                </tr>
+              ))}
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-5 py-10 text-center text-muted">
+                    {t("No purchases found.", "कोई खरीद नहीं मिली।")}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </>
+  );
+}
