@@ -17,8 +17,8 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   const pin = String(formData.get("pin") ?? "");
   const next = String(formData.get("next") ?? "");
   if (!Number.isSafeInteger(userId) || userId <= 0 || !pin) return { error: "Choose your name and enter your PIN." };
-  // PINs are 4–8 digits; refuse anything else before doing any hashing work
-  if (!isValidPin(pin)) return { error: "Enter your 4 to 8 digit PIN." };
+  // PINs are exactly 4 digits; refuse anything else before doing any hashing work
+  if (!isValidPin(pin)) return { error: "Enter your 4-digit PIN." };
 
   const db = await getDb();
   const [u] = await db.select().from(users).where(eq(users.id, userId));

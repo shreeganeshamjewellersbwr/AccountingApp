@@ -77,7 +77,7 @@ export async function addUser(input: { name: string; role: "owner" | "staff"; pi
     await requireOwner();
     const name = input.name.trim().slice(0, 60);
     if (!name) return { ok: false, error: t("Enter a name.", "नाम डालें।") };
-    if (!isValidPin(input.pin)) return { ok: false, error: t("PIN must be 4 to 8 digits.", "PIN 4 से 8 अंक का रखें।") };
+    if (!isValidPin(input.pin)) return { ok: false, error: t("PIN must be 4 digits.", "PIN 4 अंक का रखें।") };
     const db = await getDb();
     await db.insert(users).values({
       name,
@@ -135,7 +135,7 @@ export async function resetUserPin(input: { id: number; pin: string }): Promise<
   const t = await getT();
   try {
     const me = await requireOwner();
-    if (!isValidPin(input.pin)) return { ok: false, error: t("PIN must be 4 to 8 digits.", "PIN 4 से 8 अंक का रखें।") };
+    if (!isValidPin(input.pin)) return { ok: false, error: t("PIN must be 4 digits.", "PIN 4 अंक का रखें।") };
     const db = await getDb();
     const [u] = await db.select().from(users).where(eq(users.id, input.id));
     if (!u) return { ok: false, error: t("User not found.", "यूज़र नहीं मिला।") };
@@ -155,7 +155,7 @@ export async function changeMyPin(input: { current: string; next: string }): Pro
   const t = await getT();
   try {
     const me = await requireUser();
-    if (!isValidPin(input.next)) return { ok: false, error: t("New PIN must be 4 to 8 digits.", "नया PIN 4 से 8 अंक का रखें।") };
+    if (!isValidPin(input.next)) return { ok: false, error: t("New PIN must be 4 digits.", "नया PIN 4 अंक का रखें।") };
     const db = await getDb();
     const [u] = await db.select().from(users).where(eq(users.id, me.id));
     if (!u) return { ok: false, error: t("User not found.", "यूज़र नहीं मिला।") };

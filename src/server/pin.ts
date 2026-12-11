@@ -18,6 +18,4 @@ export async function verifyPin(pin: string, stored: string): Promise<boolean> {
   return key.length === expected.length && timingSafeEqual(key, expected);
 }
 
-export function isValidPin(pin: string): boolean {
-  return /^\d{4,8}$/.test(pin);
-}
+export { isValidPin } from "@/lib/pin-rules";

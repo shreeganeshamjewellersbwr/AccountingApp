@@ -54,7 +54,7 @@ npm run lint
 4. **Environment variables** (*Settings → Environment Variables*):
    - `SESSION_SECRET`: a random string of at least 32 characters. Generate one with
      `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`
-   - `OWNER_PIN`: the first owner PIN (4–8 digits). It is used only while the database has no users.
+   - `OWNER_PIN`: the first owner PIN (exactly 4 digits). It is used only while the database has no users.
    - `BLOB_READ_WRITE_TOKEN`: *optional*. Create a Blob store under *Storage* to keep
      item photos there; without it, photos are stored in Postgres.
 5. **Deploy.** The build runs `scripts/migrate.mjs` first, which creates or updates

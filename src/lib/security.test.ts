@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { toCsv } from "./csv";
+import { cleanPin, isValidPin } from "./pin-rules";
 import { safeNextPath } from "./safe-path";
 
 describe("safeNextPath (where login sends you afterwards)", () => {
@@ -44,5 +45,16 @@ describe("barcode scanner engine", () => {
     const installed = readFileSync(join(root, "node_modules/zxing-wasm/dist/reader/zxing_reader.wasm"));
     const hash = (b: Buffer) => createHash("sha256").update(b).digest("hex");
     expect(hash(readFileSync(file))).toBe(hash(installed));
+  });
+});
+
+describe("PIN rules (exactly 4 digits)", () => {
+  it("accepts only 4 digits", () => {
+    expect(isValidPin("9461")).toBe(true);
+    for (const bad of ["946", "94612", "12a4", "", "١٢٣٤"]) expect(isValidPin(bad), bad).toBe(false);
+  });
+  it("drops extra digits typed by mistake", () => {
+    expect(cleanPin("94612")).toBe("9461");
+    expect(cleanPin("9 4-6x1")).toBe("9461");
   });
 });

@@ -10,6 +10,7 @@ import { useT } from "@/components/lang";
 import { AffixInput, Badge, Button, Card, CardHeader, Field, Input, Select, Textarea, cn } from "@/components/ui";
 import { PURITY_PRESETS } from "@/lib/calc";
 import { LANG_NAMES, type Lang } from "@/lib/i18n";
+import { PIN_LENGTH, cleanPin } from "@/lib/pin-rules";
 
 type S = {
   shopName: string;
@@ -371,8 +372,8 @@ export function UserManager({ users, meId }: { users: U[]; meId: number }) {
               ]}
             />
           </Field>
-          <Field label={t("PIN (4–8 digits)", "PIN (4–8 अंक)")}>
-            <Input inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))} className="num tracking-[0.3em]" />
+          <Field label={t("PIN (4 digits)", "PIN (4 अंक)")}>
+            <Input inputMode="numeric" maxLength={PIN_LENGTH} value={pin} onChange={(e) => setPin(cleanPin(e.target.value))} className="num tracking-[0.3em]" />
           </Field>
         </div>
       </Dialog>
@@ -398,8 +399,8 @@ export function UserManager({ users, meId }: { users: U[]; meId: number }) {
           </Button>
         }
       >
-        <Field label={t("New PIN (4–8 digits)", "नया PIN (4–8 अंक)")}>
-          <Input inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))} className="num tracking-[0.3em]" autoFocus />
+        <Field label={t("New PIN (4 digits)", "नया PIN (4 अंक)")}>
+          <Input inputMode="numeric" maxLength={PIN_LENGTH} value={pin} onChange={(e) => setPin(cleanPin(e.target.value))} className="num tracking-[0.3em]" autoFocus />
         </Field>
       </Dialog>
     </Card>
@@ -428,12 +429,12 @@ export function ChangeMyPin() {
         }}
       >
         <Field label={t("Current PIN", "पुराना PIN")}>
-          <Input type="password" inputMode="numeric" value={current} onChange={(e) => setCurrent(e.target.value.replace(/\D/g, ""))} />
+          <Input type="password" inputMode="numeric" maxLength={PIN_LENGTH} value={current} onChange={(e) => setCurrent(cleanPin(e.target.value))} />
         </Field>
-        <Field label={t("New PIN", "नया PIN")}>
-          <Input type="password" inputMode="numeric" value={next} onChange={(e) => setNext(e.target.value.replace(/\D/g, "").slice(0, 8))} />
+        <Field label={t("New PIN (4 digits)", "नया PIN (4 अंक)")}>
+          <Input type="password" inputMode="numeric" maxLength={PIN_LENGTH} value={next} onChange={(e) => setNext(cleanPin(e.target.value))} />
         </Field>
-        <Button type="submit" variant="secondary" disabled={pending || current.length < 4 || next.length < 4}>
+        <Button type="submit" variant="secondary" disabled={pending || current.length !== PIN_LENGTH || next.length !== PIN_LENGTH}>
           {t("Change", "बदलें")}
         </Button>
       </form>

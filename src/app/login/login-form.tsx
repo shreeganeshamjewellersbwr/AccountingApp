@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Delete } from "lucide-react";
 import { Select, cn } from "@/components/ui";
+import { PIN_LENGTH } from "@/lib/pin-rules";
 import type { LoginUser } from "@/server/users";
 import { login, type LoginState } from "./actions";
 
@@ -15,17 +16,23 @@ export function LoginForm({ users, next }: { users: LoginUser[]; next: string })
   }, undefined);
   const [userId, setUserId] = useState(String(users[0]?.id ?? ""));
   const formRef = useRef<HTMLFormElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
 
   // which on-screen key to light up while its keyboard key is pressed
   const [lit, setLit] = useState<string | null>(null);
 
   function press(d: string) {
-    setPin((p) => (p.length < 8 ? p + d : p));
+    setPin((p) => (p.length < PIN_LENGTH ? p + d : p));
   }
+
+  // The 4th digit logs in by itself (extra key presses are ignored, so they cannot spoil the PIN).
+  // Clicking the real button keeps its disabled state: nothing happens while already checking.
+  useEffect(() => {
+    if (pin.length === PIN_LENGTH) submitRef.current?.click();
+  }, [pin]);
 
   // Laptops: the keyboard always types the PIN, wherever the focus is (after clicking a key,
   // the name list or empty space too). Digits/numpad type, Backspace deletes, Esc clears, Enter logs in.
-  const submitRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const flash = (k: string) => {
@@ -37,7 +44,7 @@ export function LoginForm({ users, next }: { users: LoginUser[]; next: string })
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
       if (/^[0-9]$/.test(e.key)) {
         e.preventDefault();
-        setPin((p) => (p.length < 8 ? p + e.key : p));
+        setPin((p) => (p.length < PIN_LENGTH ? p + e.key : p));
         flash(e.key);
       } else if (e.key === "Backspace") {
         e.preventDefault();
@@ -80,7 +87,7 @@ export function LoginForm({ users, next }: { users: LoginUser[]; next: string })
           role="status"
           aria-label={`${pin.length} digits entered`}
           className="flex h-14 items-center justify-center gap-3 rounded-2xl [@media(max-height:700px)]:h-12 border border-line-strong bg-surface-2">
-          {Array.from({ length: Math.max(4, pin.length) }).map((_, i) => (
+          {Array.from({ length: PIN_LENGTH }).map((_, i) => (
             <span
               key={i}
               className={cn(
@@ -92,7 +99,7 @@ export function LoginForm({ users, next }: { users: LoginUser[]; next: string })
         </div>
         {/* only on computers with a mouse/keyboard */}
         <p className="mt-1.5 hidden text-center text-[12px] text-muted [@media(hover:hover)]:block">
-          Type your PIN on the keyboard and press <kbd className="rounded border border-line bg-surface-2 px-1 font-sans">Enter</kbd>
+          You can also type your 4-digit PIN on the keyboard
         </p>
         {state?.error && <p className="mt-2 text-center text-[13px] text-danger">{state.error}</p>}
       </div>
@@ -117,7 +124,7 @@ export function LoginForm({ users, next }: { users: LoginUser[]; next: string })
       <button
         ref={submitRef}
         type="submit"
-        disabled={pending || pin.length < 4 || !userId}
+        disabled={pending || pin.length !== PIN_LENGTH || !userId}
         className="h-13 w-full rounded-2xl [@media(max-height:700px)]:h-12 bg-brand text-[16px] font-semibold text-white shadow-[0_10px_24px_-12px_rgb(30_37_89/0.9)] transition-all hover:bg-brand-700 disabled:opacity-40"
       >
         {pending ? "Checking…" : "Log in"}
