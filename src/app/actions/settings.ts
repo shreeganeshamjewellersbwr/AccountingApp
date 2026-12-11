@@ -8,7 +8,8 @@ import { settings, users } from "@/db/schema";
 import { asLang, type T } from "@/lib/i18n";
 import { errorMessage, type ActionResult } from "@/lib/result";
 import { requireOwner, requireUser, startSession } from "@/server/auth";
-import { hashPin, isValidPin, verifyPin } from "@/server/pin";
+import { hashPin, isValidPin } from "@/server/pin";
+import { checkPinLimited } from "@/server/pin-guard";
 import { getT } from "@/server/i18n";
 import { loadSettings } from "@/server/settings";
 
@@ -157,7 +158,14 @@ export async function changeMyPin(input: { current: string; next: string }): Pro
     if (!isValidPin(input.next)) return { ok: false, error: t("New PIN must be 4 to 8 digits.", "नया PIN 4 से 8 अंक का रखें।") };
     const db = await getDb();
     const [u] = await db.select().from(users).where(eq(users.id, me.id));
-    if (!u || !(await verifyPin(input.current, u.pinHash))) return { ok: false, error: t("Current PIN is wrong.", "पुराना PIN गलत है।") };
+    if (!u) return { ok: false, error: t("User not found.", "यूज़र नहीं मिला।") };
+    // same try limit as the login screen, so a left-open session cannot be used to guess the PIN
+    const check = await checkPinLimited(u.id, input.current);
+    if (!check.ok) {
+      return check.locked
+        ? { ok: false, error: t(`Too many wrong PINs. Try again in ${check.minutes} min.`, `बहुत बार गलत PIN। ${check.minutes} मिनट बाद कोशिश करें।`) }
+        : { ok: false, error: t(`Current PIN is wrong. ${check.left} left.`, `पुराना PIN गलत है। ${check.left} कोशिश बाकी।`) };
+    }
     const sv = u.sessionVersion + 1;
     await db.update(users).set({ pinHash: await hashPin(input.next), sessionVersion: sv }).where(eq(users.id, u.id));
     await startSession({ uid: u.id, role: me.role, name: u.name, sv });

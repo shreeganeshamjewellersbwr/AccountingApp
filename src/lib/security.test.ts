@@ -1,0 +1,48 @@
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { toCsv } from "./csv";
+import { safeNextPath } from "./safe-path";
+
+describe("safeNextPath (where login sends you afterwards)", () => {
+  it("keeps paths on this site", () => {
+    expect(safeNextPath("/billing")).toBe("/billing");
+    expect(safeNextPath("/reports/sales?from=2026-01-01")).toBe("/reports/sales?from=2026-01-01");
+  });
+
+  it("refuses other sites", () => {
+    for (const bad of ["//evil.com", "/\\evil.com", "\\\\evil.com", "https://evil.com", "javascript:alert(1)", "/\t/evil.com", "", "billing"]) {
+      expect(safeNextPath(bad), bad).toBe("/");
+    }
+  });
+});
+
+describe("toCsv", () => {
+  it("defuses spreadsheet formulas in text", () => {
+    const csv = toCsv(["name"], [["=HYPERLINK(\"http://x\")"], ["+91 98290"], ["@SUM(A1)"], ["Ramesh"]]);
+    const lines = csv.replace(/^﻿/, "").split("\r\n");
+    expect(lines[1]).toBe(`"'=HYPERLINK(""http://x"")"`);
+    expect(lines[2]).toBe("'+91 98290");
+    expect(lines[3]).toBe("'@SUM(A1)");
+    expect(lines[4]).toBe("Ramesh");
+  });
+
+  it("leaves numbers alone, including negative ones", () => {
+    const csv = toCsv(["a", "b", "c"], [[-50, "-50.25", 3150]]);
+    expect(csv.replace(/^﻿/, "").split("\r\n")[1]).toBe("-50,-50.25,3150");
+  });
+});
+
+describe("barcode scanner engine", () => {
+  it("is bundled in public/vendor for the installed zxing-wasm version", () => {
+    const root = process.cwd();
+    const pkg = JSON.parse(readFileSync(join(root, "node_modules/zxing-wasm/package.json"), "utf8"));
+    const file = join(root, `public/vendor/zxing_reader-${pkg.version}.wasm`);
+    // after upgrading barcode-detector, copy node_modules/zxing-wasm/dist/reader/zxing_reader.wasm here
+    expect(existsSync(file), file).toBe(true);
+    const installed = readFileSync(join(root, "node_modules/zxing-wasm/dist/reader/zxing_reader.wasm"));
+    const hash = (b: Buffer) => createHash("sha256").update(b).digest("hex");
+    expect(hash(readFileSync(file))).toBe(hash(installed));
+  });
+});

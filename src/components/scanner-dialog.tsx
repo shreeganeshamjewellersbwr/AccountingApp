@@ -21,7 +21,14 @@ async function makeDetector(): Promise<Detector> {
       /* use the ponyfill */
     }
   }
-  const { BarcodeDetector } = await import("barcode-detector/ponyfill");
+  const { BarcodeDetector, ZXING_WASM_VERSION, prepareZXingModule } = await import("barcode-detector/ponyfill");
+  // Load the scanner engine from this app, not from a public CDN (see public/vendor).
+  prepareZXingModule({
+    overrides: {
+      locateFile: (path: string, prefix: string) =>
+        path.endsWith(".wasm") ? `/vendor/zxing_reader-${ZXING_WASM_VERSION}.wasm` : prefix + path,
+    },
+  });
   return new BarcodeDetector({ formats: FORMATS as never[] }) as unknown as Detector;
 }
 
