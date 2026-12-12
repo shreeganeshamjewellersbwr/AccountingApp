@@ -22,7 +22,7 @@ export async function loginUsers(): Promise<{ users: LoginUser[]; setupError?: s
         setupError: "First run: set OWNER_PIN (4 digits) in the Vercel environment variables, then reload this page.",
       };
     }
-    await db.insert(users).values({ name: "Owner", role: "owner", pinHash: await hashPin(pin) });
+    await db.insert(users).values({ name: "Matikant", role: "owner", pinHash: await hashPin(pin) });
   }
   const list = await db
     .select({ id: users.id, name: users.name, role: users.role })

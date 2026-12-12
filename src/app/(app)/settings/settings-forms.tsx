@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, Plus, X } from "lucide-react";
+import { KeyRound, Pencil, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { addUser, changeMyPin, removeCategory, resetUserPin, saveSettings, updateUser } from "@/app/actions/settings";
 import { Dialog, Segmented } from "@/components/client-ui";
@@ -255,6 +255,8 @@ export function UserManager({ users, meId }: { users: U[]; meId: number }) {
   const [pending, start] = useTransition();
   const [addOpen, setAddOpen] = useState(false);
   const [pinFor, setPinFor] = useState<U | null>(null);
+  const [renameFor, setRenameFor] = useState<U | null>(null);
+  const [newName, setNewName] = useState("");
   const [name, setName] = useState("");
   const [role, setRole] = useState<"staff" | "owner">("staff");
   const [pin, setPin] = useState("");
@@ -297,6 +299,16 @@ export function UserManager({ users, meId }: { users: U[]; meId: number }) {
               </div>
             </div>
             <div className="flex flex-wrap gap-1.5">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setNewName(u.name);
+                  setRenameFor(u);
+                }}
+              >
+                <Pencil /> {t("Rename", "नाम बदलें")}
+              </Button>
               <Button size="sm" variant="outline" onClick={() => setPinFor(u)}>
                 <KeyRound /> PIN
               </Button>
@@ -329,6 +341,30 @@ export function UserManager({ users, meId }: { users: U[]; meId: number }) {
           </li>
         ))}
       </ul>
+
+      <Dialog
+        open={!!renameFor}
+        onClose={() => setRenameFor(null)}
+        title={t("Rename", "नाम बदलें")}
+        size="sm"
+        footer={
+          <Button
+            disabled={pending || !newName.trim() || newName.trim() === renameFor?.name}
+            onClick={() =>
+              renameFor &&
+              run(() => updateUser({ id: renameFor.id, name: newName }), t(`Renamed to ${newName.trim()}`, `नाम बदलकर ${newName.trim()} किया`), () =>
+                setRenameFor(null),
+              )
+            }
+          >
+            {t("Save name", "नाम सेव करें")}
+          </Button>
+        }
+      >
+        <Field label={t("Name", "नाम")} hint={t("Shown on the login screen and on bills they make", "लॉगिन स्क्रीन और उनके बनाए बिल पर दिखेगा")}>
+          <Input value={newName} maxLength={60} onChange={(e) => setNewName(e.target.value)} autoFocus />
+        </Field>
+      </Dialog>
 
       <Dialog
         open={addOpen}

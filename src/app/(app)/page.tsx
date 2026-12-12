@@ -12,7 +12,6 @@ import {
   Wallet,
 } from "lucide-react";
 import { Badge, Card, Skeleton, cn } from "@/components/ui";
-import { LiveSilverCard } from "@/components/live-silver";
 import { fmtDate, fmtTime, rs } from "@/lib/format";
 import { todayIST } from "@/lib/dates";
 import { makeT, type T } from "@/lib/i18n";
@@ -112,8 +111,6 @@ async function Home() {
           <Settings className="size-[18px]" strokeWidth={1.8} /> {t("Settings", "सेटिंग")}
         </Link>
       </div>
-
-      <LiveSilverCard />
 
       {/* what to do */}
       <section>
