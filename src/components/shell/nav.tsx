@@ -19,48 +19,39 @@ function useActive() {
   return (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"));
 }
 
-/** desktop sidebar links */
-export function SideNav() {
+/** desktop: tabs in the navy top bar */
+export function TopNav() {
   const isActive = useActive();
-  return <SideNavLinks isActive={isActive} />;
+  return <TopNavLinks isActive={isActive} />;
 }
 
-export function SideNavFallback() {
-  return <SideNavLinks isActive={() => false} />;
+export function TopNavFallback() {
+  return <TopNavLinks isActive={() => false} />;
 }
 
-function SideNavLinks({ isActive }: { isActive: (href: string) => boolean }) {
+const TOP = [...NAV, { href: "/settings", en: "Settings", hi: "सेटिंग", icon: Settings }] as const;
+
+function TopNavLinks({ isActive }: { isActive: (href: string) => boolean }) {
   const lang = useLang();
   return (
-    <nav className="flex flex-col gap-1">
-      {NAV.map(({ href, en, hi, icon: Icon }) => {
+    <nav className="flex items-center gap-1" aria-label={lang === "hi" ? "मुख्य मेन्यू" : "Main menu"}>
+      {TOP.map(({ href, en, hi }) => {
         const active = isActive(href);
-        const label = lang === "hi" ? hi : en;
         return (
           <Link
             key={href}
             href={href}
+            aria-current={active ? "page" : undefined}
             className={cn(
-              "group flex items-center gap-3.5 rounded-xl px-3.5 py-3 transition-all",
-              active ? "bg-ink text-white shadow-[0_8px_20px_-12px_rgb(20_24_51/0.8)]" : "text-ink-2 hover:bg-ink/5 hover:text-ink",
+              "relative rounded-lg px-3 py-2 text-[15px] font-medium transition-colors xl:px-3.5",
+              active ? "bg-white/12 text-white" : "text-white/70 hover:bg-white/8 hover:text-white",
             )}
           >
-            <Icon className={cn("size-[21px]", active ? "text-gold-50" : "text-muted group-hover:text-ink")} strokeWidth={1.75} />
-            <span className="text-[16px] font-medium">{label}</span>
+            {lang === "hi" ? hi : en}
+            {active && <span className="absolute inset-x-3 -bottom-[13px] h-[3px] rounded-full bg-white" />}
           </Link>
         );
       })}
-      <div className="hairline-gold my-3 h-px" />
-      <Link
-        href="/settings"
-        className={cn(
-          "flex items-center gap-3.5 rounded-xl px-3.5 py-3 transition-all",
-          isActive("/settings") ? "bg-ink text-white" : "text-ink-2 hover:bg-ink/5 hover:text-ink",
-        )}
-      >
-        <Settings className="size-[21px] text-muted" strokeWidth={1.75} />
-        <span className="text-[16px] font-medium">{lang === "hi" ? "सेटिंग" : "Settings"}</span>
-      </Link>
     </nav>
   );
 }
