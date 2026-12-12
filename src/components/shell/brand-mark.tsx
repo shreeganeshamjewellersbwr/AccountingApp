@@ -4,7 +4,7 @@
 export function BrandMark({ size = 40 }: { size?: number }) {
   return (
     <img
-      src="/brand/sgj-mark.png"
+      src="/brand/sgj-mark.webp"
       alt="SGJ"
       width={size}
       height={size}
@@ -19,7 +19,7 @@ export function BrandMark({ size = 40 }: { size?: number }) {
 export function BrandLogo({ size = 200, className }: { size?: number; className?: string }) {
   return (
     <img
-      src="/brand/sgj-logo.png"
+      src="/brand/sgj-logo.webp"
       alt="SGJ · Shree Ganesham Jewellers"
       width={size}
       height={size}

@@ -61,7 +61,7 @@ function Frame({
   return (
     <div className="app-shell min-h-dvh lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
       {/* desktop sidebar */}
-      <aside className="no-print sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface/70 px-4 py-5 backdrop-blur lg:flex">
+      <aside className="no-print sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface px-4 py-5 lg:flex">
         <div className="px-1">{user ? <Brand name={shopName} t={t} /> : <Skeleton className="h-10" />}</div>
         <div className="hairline-gold my-5 h-px" />
         {user ? (
@@ -80,7 +80,7 @@ function Frame({
 
       <div className="flex min-h-dvh min-w-0 flex-col">
         {/* top bar */}
-        <header className="no-print sticky top-0 z-30 border-b border-line/80 bg-canvas/85 backdrop-blur-md">
+        <header className="no-print sticky top-0 z-30 border-b border-line/80 bg-canvas">
           <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
             <div className="min-w-0 lg:hidden">
               <Link href="/" className="flex items-center gap-2.5" aria-label={shopName}>
@@ -106,7 +106,7 @@ function Frame({
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-28 sm:px-6 lg:pt-8 lg:pb-12">{children}</main>
 
         {/* phone tab bar */}
-        <div className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/92 backdrop-blur-md lg:hidden">
+        <div className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface lg:hidden">
           {user ? (
             <Suspense fallback={<BottomNavFallback />}>
               <BottomNav />

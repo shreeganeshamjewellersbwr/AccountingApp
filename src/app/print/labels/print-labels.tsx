@@ -61,7 +61,7 @@ export function PrintLabels({
 
   return (
     <div className="min-h-dvh bg-canvas">
-      <div className="no-print sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface/90 px-4 py-3 backdrop-blur">
+      <div className="no-print sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-3">
         <Button variant="ghost" onClick={() => router.push("/barcode")}>
           <ArrowLeft /> {tr("Barcode", "बारकोड")}
         </Button>

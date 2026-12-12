@@ -232,10 +232,10 @@ export function FloatingSilver() {
       onPointerCancel={() => (drag.current = null)}
       style={pos ? { left: pos.x, top: pos.y } : { right: EDGE, top: 84, visibility: "hidden" }}
       className={cn(
-        "no-print fixed z-40 cursor-grab touch-none rounded-2xl border border-line bg-surface/95 shadow-[var(--shadow-lift)] backdrop-blur select-none active:cursor-grabbing",
+        "no-print fixed z-40 cursor-grab touch-none rounded-2xl border border-line bg-surface shadow-[var(--shadow-lift)] select-none active:cursor-grabbing",
         "transition-[background-color,box-shadow] duration-700",
-        flash === "up" && "bg-success-50/95",
-        flash === "down" && "bg-danger-50/95",
+        flash === "up" && "bg-success-50",
+        flash === "down" && "bg-danger-50",
         open ? "w-64 p-3.5" : "px-3 py-2",
       )}
     >

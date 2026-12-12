@@ -5,8 +5,9 @@ import "./globals.css";
 
 /* English text uses Inter / Fraunces; Hindi characters fall through to the
    Noto Devanagari faces, which only download when Hindi is on screen. */
-const sans = Inter({ variable: "--font-latin", subsets: ["latin"], display: "swap" });
-const display = Fraunces({ variable: "--font-latin-display", subsets: ["latin"], display: "swap", axes: ["opsz"] });
+// latin-ext includes ₹: without it the browser downloads the whole Hindi font just to draw ₹
+const sans = Inter({ variable: "--font-latin", subsets: ["latin", "latin-ext"], display: "swap" });
+const display = Fraunces({ variable: "--font-latin-display", subsets: ["latin", "latin-ext"], display: "swap", axes: ["opsz"] });
 const body = Noto_Sans_Devanagari({ variable: "--font-body", subsets: ["devanagari"], display: "swap", preload: false });
 const serif = Noto_Serif_Devanagari({ variable: "--font-serif", subsets: ["devanagari"], display: "swap", preload: false });
 

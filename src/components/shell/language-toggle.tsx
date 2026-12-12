@@ -32,6 +32,8 @@ export function LanguageToggle({ className }: { className?: string }) {
           type="button"
           onClick={() => pick(l)}
           aria-pressed={lang === l}
+          // the device's own font draws "हिन्दी" here, so the web Hindi font is only downloaded when Hindi is in use
+          style={l === "hi" ? { fontFamily: "system-ui, sans-serif" } : undefined}
           className={cn(
             "rounded-[10px] px-2 py-1 font-medium transition-all",
             lang === l ? "bg-surface text-ink shadow-[0_1px_3px_rgb(20_24_51/0.12)]" : "text-muted hover:text-ink",

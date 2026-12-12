@@ -92,8 +92,7 @@
     -moz-appearance: textfield;
   }
   dialog::backdrop {
-    background: rgb(16 16 42 / 0.42);
-    backdrop-filter: blur(2px);
+    background: rgb(16 16 42 / 0.5);
   }
 }
 

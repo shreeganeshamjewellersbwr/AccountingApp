@@ -269,7 +269,7 @@ export function BillComposer({
             )}
           </div>
         </Card>
-        <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mt-3 flex gap-2 rounded-2xl border border-line bg-surface/95 p-2 shadow-[var(--shadow-lift)] backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
+        <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mt-3 flex gap-2 rounded-2xl border border-line bg-surface p-2 shadow-[var(--shadow-lift)] lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
           <Button size="lg" className="flex-1" onClick={save} disabled={pending || tot.payable <= 0}>
             <Check /> {pending ? t("Saving…", "सेव हो रहा…") : `${t("Save bill", "बिल सेव करें")}${tot.payable > 0 ? ` · ${rs(tot.payable)}` : ""}`}
           </Button>

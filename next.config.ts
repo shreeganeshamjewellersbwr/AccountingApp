@@ -48,6 +48,9 @@ const nextConfig: NextConfig = {
   // PGlite (local dev database) ships WASM + data files; keep it out of the bundle.
   serverExternalPackages: ["@electric-sql/pglite"],
   experimental: {
+    // Going back to a screen opened in the last 30 s shows it at once instead of asking the
+    // server again. Saving anything (revalidatePath in every action) still refreshes it.
+    staleTimes: { dynamic: 30 },
     serverActions: {
       // item photos are compressed in the browser (~1000px JPEG) but leave headroom
       bodySizeLimit: "4mb",
