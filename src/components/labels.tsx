@@ -26,15 +26,15 @@ export const TEMPLATES: Record<
   }
 > = {
   tag2: {
-    name: { en: "Two-sided tag (front + back)", hi: "दो तरफ़ा टैग (आगे + पीछे)" },
-    size: { en: "95 × 12 mm", hi: "95 × 12 mm" },
+    name: { en: "Two-sided folding tag (front + back)", hi: "दो तरफ़ा मोड़ने वाला टैग (आगे + पीछे)" },
+    size: { en: "95 × 15 mm, with tail", hi: "95 × 15 mm, पूँछ वाला" },
     hint: {
-      en: "Front: barcode, logo, party, PR · Back: item, purity, labour, net weight",
-      hi: "आगे: बारकोड, लोगो, पार्टी, PR · पीछे: आइटम, टंच, मज़दूरी, नेट वज़न",
+      en: "Front: barcode, logo, party, PR · Back: item, purity, Sil+, net weight · Tail left blank",
+      hi: "आगे: बारकोड, लोगो, पार्टी, PR · पीछे: आइटम, टंच, Sil+, नेट वज़न · पूँछ खाली",
     },
-    page: "@page { size: 95mm 12mm; margin: 0 }",
+    page: "@page { size: 95mm 15mm; margin: 0 }",
     w: 95,
-    h: 12,
+    h: 15,
   },
   tag: {
     name: { en: "Jewellery tag (dumbbell)", hi: "ज्वेलरी टैग (डम्बल)" },
@@ -181,28 +181,28 @@ export function Label({
     const labour = `Sil+ ${item.labour}`;
     const front = [item.supplier, item.purchaseRateKg ? `PR ${inr(item.purchaseRateKg)}` : ""].filter(Boolean).join(" · ");
     return (
+      // the tag folds at ≈31 mm into two flaps; everything past ≈65 mm is the thin tail
       <div className="label-box flex bg-white text-black" style={{ width: `${t.w}mm`, height: `${t.h}mm` }}>
-        {/* front */}
-        <div className="flex h-full flex-col justify-center overflow-hidden px-[1.2mm] leading-[1.15]" style={{ width: "31mm" }}>
+        {/* front flap */}
+        <div className="flex h-full flex-col justify-center overflow-hidden px-[1.2mm] leading-[1.15]" style={{ width: "30mm" }}>
           <div className="flex items-center gap-[1mm]">
-            <Code value={item.tag} type={code} className={code === "qr" ? "h-[6mm] w-[6mm] shrink-0" : "h-[5.4mm]"} />
-            {code === "qr" && <div className="num min-w-0 flex-1 truncate text-[7pt] font-bold">{item.tag}</div>}
+            <Code value={item.tag} type={code} className={code === "qr" ? "h-[7mm] w-[7mm] shrink-0" : "h-[6.5mm]"} />
+            {code === "qr" && <div className="num min-w-0 flex-1 truncate text-[7.5pt] font-bold">{item.tag}</div>}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/sgj-mark.webp" alt="" className="size-[5.6mm] shrink-0 object-contain contrast-125 grayscale invert" />
+            <img src="/brand/sgj-mark.webp" alt="" className="size-[6.2mm] shrink-0 object-contain contrast-125 grayscale invert" />
           </div>
-          {code === "barcode" && <div className="num mt-[0.3mm] truncate text-[5.8pt] font-bold tracking-tight">{item.tag}</div>}
-          <div className="num truncate text-[5.8pt]">{front || "\u00a0"}</div>
+          {code === "barcode" && <div className="num mt-[0.3mm] truncate text-[7.5pt] font-bold tracking-tight">{item.tag}</div>}
+          <div className="num truncate text-[6.2pt] tracking-tight">{front || "\u00a0"}</div>
         </div>
-        <div style={{ width: "33mm" }} />
-        {/* back */}
-        <div className="num flex h-full flex-col justify-center overflow-hidden px-[1.2mm] text-[5.8pt] leading-[1.18]" style={{ width: "31mm" }}>
-          <div className="truncate font-bold">{productLabel(item.category, lang)}</div>
+        {/* fold */}
+        <div style={{ width: "4mm" }} />
+        {/* back flap */}
+        <div className="num flex h-full flex-col justify-center overflow-hidden px-[1.2mm] text-[7.2pt] leading-[1.18]" style={{ width: "30mm" }}>
+          <div className="truncate text-[8pt] font-bold">{productLabel(item.category, lang)}</div>
           <div className="truncate">
             {tr("Purity", "टंच")} {item.purity}%
           </div>
-          <div className="truncate">
-            {labour}
-          </div>
+          <div className="truncate">{labour}</div>
           <div className="truncate">
             {tr("Net", "नेट")} {g3(item.netWt)} g
           </div>
