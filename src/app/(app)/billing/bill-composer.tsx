@@ -8,7 +8,6 @@ import { createBill } from "@/app/actions/bills";
 import { Dialog } from "@/components/client-ui";
 import { ScannerDialog } from "@/components/scanner-dialog";
 import { useLang, useT } from "@/components/lang";
-import { useLiveSilver } from "@/components/live-silver";
 import { AffixInput, Button, Card, Divider, Field, Input, StepTitle, cn } from "@/components/ui";
 import { BILL_TYPES, billTotals, labourPerGram, lineCalc, type BillType } from "@/lib/billing";
 import { addLineToDraft, blankLine, clearDraft, draftLineFromItem, updateDraft, useDraft, type DraftLine } from "@/lib/bill-draft";
@@ -49,8 +48,6 @@ export function BillComposer({
   const [extra, setExtra] = useState(extraProducts);
   // a fresh bill always shows one empty line to type into (its key stays stable)
   const [firstLine] = useState(() => blankLine());
-  const live = useLiveSilver();
-
   const lines = d.lines.length ? d.lines : [firstLine];
   const calcs = lines.map((l) => lineCalc(toInput(l)));
   // an untouched empty line is not a product yet: keep it out of the totals ("1 pc · 0 g")
@@ -203,9 +200,9 @@ export function BillComposer({
           <TagScan
             onItem={(it) => {
               const line = draftLineFromItem(it);
-              // rate: the one already typed on the bill for this type, else the shop's rate, else live silver
+              // rate: the one already typed on the bill for this type, else the shop's rate
               const typed = [...d.lines].reverse().find((l) => l.type === line.type && l.rate)?.rate;
-              const kg = rateKg > 0 ? rateKg : live?.ok ? live.indiaKg : 0;
+              const kg = rateKg > 0 ? rateKg : 0;
               line.rate = typed ?? (kg > 0 ? String(Math.round(kg / 10) / 100) : "");
               return addLineToDraft(line);
             }}
@@ -461,8 +458,6 @@ function LineEditor({
 }) {
   const t = useT();
   const lang = useLang();
-  const live = useLiveSilver();
-  const liveG = live?.ok ? Math.round(live.indiaKg / 10) / 100 : 0;
 
   return (
     <li className="rounded-2xl border border-line bg-surface-2/60 p-3.5 sm:p-4">
@@ -553,9 +548,6 @@ function LineEditor({
             {t("Add stock", "स्टॉक जोड़ें")}
           </Link>
         </div>
-      )}
-      {l.type !== "gold" && l.type !== "mrp" && liveG > 0 && (
-        <p className="mt-1.5 text-[13px] text-muted">{t(`Live market silver (999): ₹${liveG}/g`, `लाइव बाज़ार चाँदी (999): ₹${liveG}/g`)}</p>
       )}
 
       <div className="mt-3 flex flex-wrap items-end justify-between gap-2 border-t border-line pt-3">

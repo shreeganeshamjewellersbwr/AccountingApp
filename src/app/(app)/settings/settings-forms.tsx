@@ -29,7 +29,6 @@ type S = {
   labelTemplate: string;
   priceCode: string;
   printLang: string;
-  importDuty: number;
 };
 
 /** shows what each digit becomes, and a sample rate, so the owner can check the code */
@@ -59,7 +58,6 @@ export function ShopSettingsForm({ initial }: { initial: S }) {
         paperSize: (["58", "80", "a5"].includes(s.paperSize) ? s.paperSize : "58") as "58" | "80" | "a5",
         labelTemplate: asLabelTemplate(s.labelTemplate),
         printLang: s.printLang === "hi" ? "hi" : "en",
-        importDuty: Number(s.importDuty) || 0,
       });
       if (!res.ok) return void toast.error(res.error);
       toast.success(t("Settings saved", "सेटिंग सेव हुई"));
@@ -141,26 +139,6 @@ export function ShopSettingsForm({ initial }: { initial: S }) {
               "बदलने पर नए बिल और आज की कीमतें नए तरीके से बनेंगी। पुराने बिल नहीं बदलते।",
             )}
           </p>
-        </div>
-      </Card>
-
-      <Card>
-        <CardHeader
-          title={t("Live market price", "लाइव बाज़ार भाव")}
-          subtitle={t("Used only for the live price shown on screen — bills use your shop rate", "सिर्फ़ स्क्रीन पर दिखने वाले लाइव भाव के लिए — बिल आपके दुकान भाव से बनते हैं")}
-        />
-        <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
-          <Field
-            label={t("India import duty %", "भारत इम्पोर्ट ड्यूटी %")}
-            hint={t("Added to the international price. 15% since May 2026 — change it if the government changes it.", "अंतरराष्ट्रीय भाव में जुड़ती है। मई 2026 से 15% — सरकार बदले तो यहाँ बदलें।")}
-          >
-            <AffixInput
-              suffix="%"
-              inputMode="decimal"
-              value={String(s.importDuty)}
-              onChange={(e) => set("importDuty", Number(e.target.value.replace(/[^\d.]/g, "")) || 0)}
-            />
-          </Field>
         </div>
       </Card>
 

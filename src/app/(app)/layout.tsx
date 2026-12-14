@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { Settings } from "lucide-react";
 import { BottomNav, BottomNavFallback, TopNav, TopNavFallback } from "@/components/shell/nav";
 import { UserMenu } from "@/components/shell/user-menu";
-import { FloatingSilver } from "@/components/live-silver";
 import { LangProvider } from "@/components/lang";
 import { BrandMark } from "@/components/shell/brand-mark";
 import { PageSkeleton, Skeleton } from "@/components/ui";
@@ -72,8 +71,6 @@ function Frame({
           </Link>
         </div>
       </header>
-
-      {user && <FloatingSilver />}
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-28 sm:px-6 lg:pt-8 lg:pb-12">{children}</main>
 

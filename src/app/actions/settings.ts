@@ -39,7 +39,6 @@ const settingsInput = (t: T) =>
     .transform((v) => v.toUpperCase())
     .refine(isValidPriceCode, t("Secret code: 10 different English letters, or leave it empty", "गुप्त कोड: 10 अलग-अलग अंग्रेज़ी अक्षर, या खाली छोड़ें")),
   printLang: z.enum(["en", "hi"]),
-  importDuty: z.number().min(0).max(60),
 });
 
 export async function saveSettings(raw: z.input<ReturnType<typeof settingsInput>>): Promise<ActionResult> {
