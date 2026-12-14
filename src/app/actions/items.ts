@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { items, settings } from "@/db/schema";
-import { purchasePrice, weights } from "@/lib/calc";
+import { purchaseBasis, purchasePrice, weights } from "@/lib/calc";
 import { isYmd } from "@/lib/dates";
 import { BILL_TYPE_IDS } from "@/lib/billing";
 import { PRESET_PRODUCTS } from "@/lib/products";
@@ -70,7 +70,7 @@ function entryValues(v: ItemInput, isOwner: boolean, basis: ReturnType<typeof ba
         if (!v.purchasePriceManual) {
           price =
             rate != null && rate > 0
-              ? purchasePrice({ netWt: net, fineWt: fine, purchaseRateKg: rate, purchaseLabourG: lab ?? 0 }, basis)
+              ? purchasePrice({ netWt: net, fineWt: fine, purchaseRateKg: rate, purchaseLabourG: lab ?? 0 }, purchaseBasis(v.type, basis))
               : null;
         }
         return {

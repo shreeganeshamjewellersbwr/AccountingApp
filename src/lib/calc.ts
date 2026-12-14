@@ -87,6 +87,11 @@ export function purchasePrice(
   return rupee((w * num(input.purchaseRateKg)) / 1000 + num(input.netWt) * num(input.purchaseLabourG));
 }
 
+/** 92.5 stock is bought like it is sold: net weight × (rate + labour) */
+export function purchaseBasis(type: string | undefined, basis: PricingBasis): PricingBasis {
+  return type === "925" ? "net" : basis;
+}
+
 export const PURITY_PRESETS = [99.9, 92.5, 90, 80, 75, 70, 60] as const;
 
 /** ₹/kg → ₹/g, shown next to the rate */

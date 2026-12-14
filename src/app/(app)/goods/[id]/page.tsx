@@ -159,7 +159,7 @@ export default async function ItemPage({ params }: PageProps<"/goods/[id]">) {
               </div>
               {user.isOwner && (
                 <div>
-                  <Row label={t("Purchase rate", "खरीद भाव")} value={item.purchaseRateKg ? `${rs(item.purchaseRateKg)}/kg` : "—"} />
+                  <Row label={t("Purchase rate", "खरीद भाव")} value={item.purchaseRateKg ? `₹${Math.round(item.purchaseRateKg / 10) / 100}/g` : "—"} />
                   <Row label={t("Purchase labour", "खरीद मज़दूरी")} value={item.purchaseLabourG != null ? `₹${item.purchaseLabourG}/g` : "—"} />
                   <Row
                     label={`${t("Cost", "खरीद कीमत")}${item.purchasePriceManual ? t(" (from bill)", " (बिल से)") : ""}`}

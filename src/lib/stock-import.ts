@@ -34,7 +34,7 @@ export const IMPORT_COLUMNS: { field: ImportField; names: string[]; example: str
   { field: "supplier", names: ["Supplier", "Party", "Bought From"], example: "Ramesh Silver" },
   { field: "pdate", names: ["Purchase Date", "Date"], example: "14/12/2026" },
   { field: "pbill", names: ["Purchase Bill No", "Bill No"], example: "A-101" },
-  { field: "prate", names: ["Purchase Rate", "PR", "Purchase Rate Per Kg"], example: "260000" },
+  { field: "prate", names: ["Purchase Rate", "PR", "Purchase Rate Per Gram"], example: "152" },
   { field: "plabour", names: ["Purchase Labour", "PL"], example: "10" },
   { field: "pprice", names: ["Purchase Price", "Cost"], example: "" },
   { field: "sale", names: ["Sale Price", "MRP", "Selling Price"], example: "" },
@@ -45,7 +45,7 @@ export const IMPORT_COLUMNS: { field: ImportField; names: string[]; example: str
 export const TEMPLATE_NOTES = [
   "Type: 92.5, Gifting, Jhewar, MRP or Gold",
   "Net Weight in grams (total of all pieces); Labour = sale labour ₹ per gram (prints as Sil+)",
-  "Purchase Rate = ₹ per kg; Purchase Labour = ₹ per gram; leave Purchase Price empty to work it out",
+  "Purchase Rate and Purchase Labour = ₹ per gram (a per-kg rate like 152000 also works); leave Purchase Price empty to work it out",
   "MRP rows: fill Pcs, Purchase Price and Sale Price (both ₹ per piece); weight not needed",
   "Tag empty = next tag number automatically",
 ];
@@ -272,7 +272,8 @@ export function sheetToRows(table: Cell[][]): ImportResult {
       purity,
       labourType: "per_gram",
       labour: nums.labour ?? 0,
-      purchaseRateKg: nums.prate && nums.prate > 0 ? nums.prate : null,
+      // per gram (152) or per kg (1,52,000): a silver or gold rate per gram stays under 20,000
+      purchaseRateKg: nums.prate && nums.prate > 0 ? (nums.prate > 20_000 ? nums.prate : r2(nums.prate * 1000)) : null,
       purchaseLabourG: nums.plabour ?? null,
       purchasePrice: nums.pprice && nums.pprice > 0 ? nums.pprice : null,
       purchasePriceManual: Boolean(nums.pprice && nums.pprice > 0),

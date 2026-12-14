@@ -8,8 +8,8 @@ import { saveItem, uploadItemPhoto, type ItemInputType } from "@/app/actions/ite
 import { Chip } from "@/components/client-ui";
 import { ProductPicker } from "@/components/product-picker";
 import { useLang, useT } from "@/components/lang";
-import { AffixInput, Button, Card, Divider, Field, Input, Row, Textarea, cn } from "@/components/ui";
-import { PURITY_PRESETS, num, purchasePrice, salePrice, weights, type PricingBasis } from "@/lib/calc";
+import { AffixInput, Button, Card, Field, Input, Row, Textarea, cn } from "@/components/ui";
+import { PURITY_PRESETS, num, purchaseBasis, purchasePrice, salePrice, weights, type PricingBasis } from "@/lib/calc";
 import { BILL_TYPES, type BillType } from "@/lib/billing";
 import { grams, rs } from "@/lib/format";
 import { compressPhoto } from "@/lib/image-client";
@@ -56,6 +56,8 @@ type Props = {
 };
 
 const s = (v: number | null | undefined) => (v == null || v === 0 ? "" : String(v));
+/** ₹/kg → ₹/g for the purchase rate box */
+const perGramOf = (kg: number | null | undefined) => (kg == null || kg === 0 ? null : Math.round(kg / 10) / 100);
 const dec = (v: string) => v.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
 
 export function ItemForm(p: Props) {
@@ -86,7 +88,8 @@ export function ItemForm(p: Props) {
   const [supplier, setSupplier] = useState(i.supplier ?? "");
   const [pDate, setPDate] = useState(i.purchaseDate ?? p.today);
   const [pBill, setPBill] = useState(i.purchaseBillNo ?? "");
-  const [pRate, setPRate] = useState(s(i.purchaseRateKg ?? (p.mode === "new" ? p.rateKg : null)));
+  // purchase rate is typed per gram (stored per kg)
+  const [pRate, setPRate] = useState(s(perGramOf(i.purchaseRateKg ?? (p.mode === "new" ? p.rateKg : null))));
   const [pLabour, setPLabour] = useState(s(i.purchaseLabourG));
   const [pPriceManual, setPPriceManual] = useState(Boolean(i.purchasePriceManual));
   const [pPrice, setPPrice] = useState(s(i.purchasePrice));
@@ -103,6 +106,8 @@ export function ItemForm(p: Props) {
   const pieces = Math.max(1, Math.round(num(pcs)) || 1);
   const { net, fine } = isMrp ? { net: 0, fine: 0 } : weights(num(netIn), 0, num(purity));
   const mrpTotal = num(mrpSale) * pieces;
+  // 92.5 is bought and sold on net weight × (rate + labour)
+  const costBasis = purchaseBasis(type, p.basis);
   const sale = salePrice(
     {
       netWt: net,
@@ -113,11 +118,11 @@ export function ItemForm(p: Props) {
       fixedSalePrice: isMrp ? (mrpTotal > 0 ? mrpTotal : null) : num(fixed) > 0 ? num(fixed) : null,
     },
     p.rateKg,
-    p.basis,
+    costBasis,
   );
   const autoCost =
     num(pRate) > 0
-      ? purchasePrice({ netWt: net, fineWt: fine, purchaseRateKg: num(pRate), purchaseLabourG: num(pLabour) }, p.basis)
+      ? purchasePrice({ netWt: net, fineWt: fine, purchaseRateKg: num(pRate) * 1000, purchaseLabourG: num(pLabour) }, costBasis)
       : null;
   const cost = isMrp ? (num(mrpCost) > 0 ? num(mrpCost) * pieces : null) : pPriceManual ? (num(pPrice) > 0 ? num(pPrice) : null) : autoCost;
   const profit = cost != null ? sale.total - cost : null;
@@ -200,7 +205,7 @@ export function ItemForm(p: Props) {
       supplier,
       purchaseDate: pDate || null,
       purchaseBillNo: pBill,
-      purchaseRateKg: num(pRate) > 0 ? num(pRate) : null,
+      purchaseRateKg: num(pRate) > 0 ? Math.round(num(pRate) * 1000 * 100) / 100 : null,
       purchaseLabourG: pLabour.trim() ? num(pLabour) : null,
       purchasePrice: pPriceManual ? (num(pPrice) > 0 ? num(pPrice) : null) : null,
       purchasePriceManual: pPriceManual,
@@ -434,8 +439,8 @@ export function ItemForm(p: Props) {
                   <Field label={t("Purchase bill no.", "खरीद बिल नं.")}>
                     <Input value={pBill} onChange={(e) => setPBill(e.target.value)} />
                   </Field>
-                  <Field label={t("Purchase rate", "खरीद का भाव")} hint={t("₹ per kg", "₹ प्रति किलो")}>
-                    <AffixInput prefix="₹" suffix="/kg" inputMode="decimal" value={pRate} onChange={(e) => setPRate(dec(e.target.value))} />
+                  <Field label={t("Purchase rate", "खरीद का भाव")} hint={t("₹ per gram", "₹ प्रति ग्राम")}>
+                    <AffixInput prefix="₹" suffix="/g" inputMode="decimal" value={pRate} onChange={(e) => setPRate(dec(e.target.value))} />
                   </Field>
                   <Field label={t("Purchase labour", "खरीद मज़दूरी")}>
                     <AffixInput prefix="₹" suffix="/g" inputMode="decimal" value={pLabour} onChange={(e) => setPLabour(dec(e.target.value))} />
@@ -500,50 +505,76 @@ export function ItemForm(p: Props) {
 
       {/* live panel */}
       <aside className="lg:sticky lg:top-24">
+        {/* what this stock cost: 92.5 = net × (rate + labour) */}
+        {p.isOwner && (
+          <Card className="mb-3 overflow-hidden">
+            <div className="silver-sheen border-b border-line px-5 py-3.5">
+              <div className="text-[12px] text-muted">{t("Stock purchase", "स्टॉक खरीद")}</div>
+              <div className="font-display text-[16px] font-semibold">{t("Purchase total", "कुल खरीद")}</div>
+            </div>
+            <div className="px-5 py-3">
+              {isMrp ? (
+                <Row label={t(`₹${num(mrpCost) || 0} × ${pieces} pcs`, `₹${num(mrpCost) || 0} × ${pieces} पीस`)} value={cost != null ? rs(cost) : "—"} muted />
+              ) : (
+                <>
+                  <Row label={t("Net", "नेट")} value={grams(net)} muted />
+                  {costBasis === "fine" && <Row label={t("Fine", "फाइन")} value={grams(fine)} muted />}
+                  <Row
+                    label={
+                      costBasis === "net"
+                        ? t(`Silver (net × ₹${num(pRate) || 0}/g)`, `चाँदी (नेट × ₹${num(pRate) || 0}/g)`)
+                        : t(`Silver (fine × ₹${num(pRate) || 0}/g)`, `चाँदी (फाइन × ₹${num(pRate) || 0}/g)`)
+                    }
+                    value={rs(Math.round((costBasis === "net" ? net : fine) * num(pRate)))}
+                  />
+                  <Row label={t(`Labour (net × ₹${num(pLabour) || 0}/g)`, `मज़दूरी (नेट × ₹${num(pLabour) || 0}/g)`)} value={rs(Math.round(net * num(pLabour)))} />
+                </>
+              )}
+              <div className="mt-2 flex items-baseline justify-between rounded-xl bg-gold-50 px-3 py-2.5 ring-1 ring-gold/20">
+                <span className="text-[14px] font-medium text-ink-2">
+                  {pPriceManual && !isMrp ? t("Total (typed)", "कुल (लिखा हुआ)") : t("Total purchase", "कुल खरीद")}
+                </span>
+                <span className="num font-display text-[24px] font-semibold text-ink">{cost != null ? rs(cost) : "₹0"}</span>
+              </div>
+            </div>
+          </Card>
+        )}
+
+        {/* what it sells for at today's rate */}
         <Card className="overflow-hidden">
-          <div className="silver-sheen border-b border-line px-5 py-3.5">
-            <div className="text-[12px] text-muted">{t("At today’s rate", "आज के भाव पर")}</div>
-            <div className="num text-[15px] font-semibold">{p.rateKg > 0 ? `${rs(p.rateKg)}/kg` : t("Rate not entered", "भाव नहीं डाला")}</div>
+          <div className="border-b border-line px-5 py-3">
+            <div className="text-[12px] text-muted">{t("Sale at today’s rate", "आज के भाव पर बिक्री")}</div>
+            <div className="num text-[14px] font-semibold">{isMrp ? "MRP" : p.rateKg > 0 ? `₹${Math.round(p.rateKg / 10) / 100}/g` : t("Rate not entered", "भाव नहीं डाला")}</div>
           </div>
           <div className="px-5 py-3">
-            {!isMrp && (
-              <>
-                <Row label={t("Net", "नेट")} value={grams(net)} muted />
-                <Row label={t("Fine", "फाइन")} value={grams(fine)} muted />
-                <Divider className="my-2" />
-              </>
-            )}
             {sale.fixed || isMrp ? (
               <Row label={isMrp ? t(`MRP × ${pieces} pcs`, `MRP × ${pieces} पीस`) : t("Fixed price", "फिक्स कीमत")} value={rs(sale.total)} />
             ) : (
               <>
                 <Row
-                  label={p.basis === "net" ? t("Silver (net × rate)", "चाँदी (नेट × भाव)") : t("Silver (fine × rate)", "चाँदी (फाइन × भाव)")}
+                  label={costBasis === "net" ? t("Silver (net × rate)", "चाँदी (नेट × भाव)") : t("Silver (fine × rate)", "चाँदी (फाइन × भाव)")}
                   value={rs(sale.silver)}
                 />
-                <Row label={t("Labour", "मज़दूरी")} value={rs(sale.labour)} />
+                <Row label={t("Labour (Sil+)", "मज़दूरी (Sil+)")} value={rs(sale.labour)} />
               </>
             )}
             <div className="mt-2 flex items-baseline justify-between rounded-xl bg-brand-50 px-3 py-2.5">
               <span className="text-[14px] font-medium text-brand">{t("Sale price", "बिक्री कीमत")}</span>
-              <span className="num font-display text-[24px] font-semibold text-brand">{rs(sale.total)}</span>
+              <span className="num font-display text-[22px] font-semibold text-brand">{rs(sale.total)}</span>
             </div>
-            {p.isOwner && (
-              <div className="mt-2">
-                <Row label={t("Cost", "खरीद कीमत")} value={cost != null ? rs(cost) : "—"} muted />
-                <Row
-                  label={t("Profit", "मुनाफ़ा")}
-                  value={
-                    <span className={cn(profit == null ? "text-muted" : profit >= 0 ? "text-success" : "text-danger")}>
-                      {profit != null ? rs(profit) : "—"}
-                    </span>
-                  }
-                />
-              </div>
+            {p.isOwner && (p.rateKg > 0 || sale.fixed || isMrp) && (
+              <Row
+                label={t("Profit", "मुनाफ़ा")}
+                value={
+                  <span className={cn(profit == null || sale.total <= 0 ? "text-muted" : profit >= 0 ? "text-success" : "text-danger")}>
+                    {profit != null && sale.total > 0 ? rs(profit) : "—"}
+                  </span>
+                }
+              />
             )}
             {p.rateKg <= 0 && !sale.fixed && !isMrp && (
-              <p className="mt-2 rounded-lg bg-warn-50 px-3 py-2 text-[12.5px] text-warn">
-                {t("Set the silver rate in Reports → Rates to see the price.", "कीमत देखने के लिए रिपोर्ट → भाव में चाँदी भाव डालें।")}
+              <p className="mt-2 text-[12px] text-muted">
+                {t("Set today’s rate in Reports → Rates to see the sale price.", "बिक्री कीमत देखने के लिए रिपोर्ट → भाव में आज का भाव डालें।")}
               </p>
             )}
           </div>

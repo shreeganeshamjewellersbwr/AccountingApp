@@ -53,3 +53,12 @@ describe("pricing rules", () => {
     expect(rupee(-2.5)).toBe(-3);
   });
 });
+
+describe("92.5 purchase cost", () => {
+  it("is net × (rate + labour)", async () => {
+    const { purchaseBasis, purchasePrice } = await import("./calc");
+    // 10 g at ₹152/g + ₹12/g labour = ₹1,640
+    expect(purchasePrice({ netWt: 10, fineWt: 9.25, purchaseRateKg: 152_000, purchaseLabourG: 12 }, purchaseBasis("925", "fine"))).toBe(1640);
+    expect(purchaseBasis("jhewar", "fine")).toBe("fine");
+  });
+});

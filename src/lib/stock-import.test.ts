@@ -6,7 +6,7 @@ describe("stock import", () => {
     const { rows, errors } = sheetToRows(parseCsv(templateCsv()));
     expect(errors).toEqual([]);
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({ type: "925", category: "Ladies Kada", pcs: 2, grossWt: 25.5, purity: 92.5, labour: 25, purchaseRateKg: 260000, purchaseDate: "2026-12-14", tagAuto: true });
+    expect(rows[0]).toMatchObject({ type: "925", category: "Ladies Kada", pcs: 2, grossWt: 25.5, purity: 92.5, labour: 25, purchaseRateKg: 152000, purchaseDate: "2026-12-14", tagAuto: true });
     // MRP: per-piece prices become totals for the entry
     expect(rows[1]).toMatchObject({ type: "mrp", pcs: 10, grossWt: 0, fixedSalePrice: 7990, labour: 7990, labourType: "fixed", purchasePrice: 4500, purchasePriceManual: true });
   });
