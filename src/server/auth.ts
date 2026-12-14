@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
-import { SESSION_COOKIE, SESSION_DAYS, signSession, verifySession, type SessionClaims } from "@/lib/session-token";
+import { SESSION_COOKIE, SESSION_HOURS, signSession, verifySession, type SessionClaims } from "@/lib/session-token";
 
 import { asLang, makeT, type Lang } from "@/lib/i18n";
 
@@ -48,7 +48,7 @@ export async function startSession(claims: SessionClaims) {
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: SESSION_DAYS * 24 * 60 * 60,
+    maxAge: SESSION_HOURS * 60 * 60,
   });
 }
 

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { toCsv } from "./csv";
 import { cleanPin, isValidPin } from "./pin-rules";
 import { safeNextPath } from "./safe-path";
@@ -56,5 +56,36 @@ describe("PIN rules (exactly 4 digits)", () => {
   it("drops extra digits typed by mistake", () => {
     expect(cleanPin("94612")).toBe("9461");
     expect(cleanPin("9 4-6x1")).toBe("9461");
+  });
+});
+
+describe("login lasts 2 hours", () => {
+  afterEach(() => vi.useRealTimers());
+  it("a session works just before 2 hours and not after", async () => {
+    const { signSession, verifySession } = await import("./session-token");
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-14T10:00:00Z"));
+    const token = await signSession({ uid: 1, role: "owner", name: "Matikant", sv: 0 });
+    vi.setSystemTime(new Date("2026-12-14T11:59:00Z"));
+    expect(await verifySession(token)).not.toBeNull();
+    vi.setSystemTime(new Date("2026-12-14T12:00:01Z"));
+    expect(await verifySession(token)).toBeNull();
+  });
+});
+
+describe("old 30-day logins", () => {
+  afterEach(() => vi.useRealTimers());
+  it("end 2 hours after they began", async () => {
+    const { SignJWT } = await import("jose");
+    const { verifySession } = await import("./session-token");
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-14T10:00:00Z"));
+    const old = await new SignJWT({ uid: 1, role: "owner", name: "Matikant", sv: 0 })
+      .setProtectedHeader({ alg: "HS256" })
+      .setIssuedAt()
+      .setExpirationTime("30d")
+      .sign(new TextEncoder().encode("dev-only-secret-change-me-dev-only-secret"));
+    vi.setSystemTime(new Date("2026-12-14T13:00:00Z"));
+    expect(await verifySession(old)).toBeNull();
   });
 });
