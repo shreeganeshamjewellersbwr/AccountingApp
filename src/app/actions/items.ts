@@ -12,7 +12,7 @@ import { PRESET_PRODUCTS } from "@/lib/products";
 import { makeT, type T } from "@/lib/i18n";
 import { errorMessage, type ActionResult } from "@/lib/result";
 import { requireOwner, requireUser } from "@/server/auth";
-import { formatTag } from "@/server/items";
+import { typeTag } from "@/lib/tag-prefix";
 import { getT } from "@/server/i18n";
 import { storePhoto } from "@/server/photos";
 import { basisOf, loadSettings } from "@/server/settings";
@@ -128,8 +128,9 @@ async function insertEntry(
   let tag = v.tag;
   if (v.tagAuto || !tag) {
     let n = cfg.tagSeq;
-    tag = formatTag(cfg.tagPrefix, n);
-    while (await tagTaken(tx, tag)) tag = formatTag(cfg.tagPrefix, ++n);
+    // letters by type, numbers from the one shared counter (the barcode carries only the number)
+    tag = typeTag(values.type, n, cfg.tagPrefix);
+    while (await tagTaken(tx, tag)) tag = typeTag(values.type, ++n, cfg.tagPrefix);
     await tx.update(settings).set({ tagSeq: n + 1 }).where(eq(settings.id, 1));
   } else if (await tagTaken(tx, tag)) {
     throw new Error(t(`Tag ${tag} is already on another item.`, `टैग ${tag} पहले से किसी और आइटम पर है।`));

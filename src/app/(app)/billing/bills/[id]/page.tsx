@@ -51,7 +51,7 @@ export default async function BillPage({ params }: PageProps<"/billing/bills/[id
             {bill.cancelledAt ? ` · ${t("cancelled", "रद्द")} ${fmtDateTime(bill.cancelledAt)}` : ""}
           </p>
         </div>
-        <BillActions billId={bill.id} billNo={bill.billNo} canCancel={user.isOwner && !bill.cancelled} />
+        <BillActions billId={bill.id} billNo={bill.billNo} isOwner={user.isOwner} cancelled={bill.cancelled} />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">

@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/ui";
 import { requireUser } from "@/server/auth";
 import { makeT } from "@/lib/i18n";
-import { formatTag, getItem, supplierNames } from "@/server/items";
+import { getItem, supplierNames } from "@/server/items";
 import { shopProducts } from "@/server/products";
 import { basisOf, loadRate, loadSettings } from "@/server/settings";
 import { ItemForm, type ItemFormInitial } from "../item-form";
@@ -72,7 +72,8 @@ export default async function NewItemPage({ searchParams }: PageProps<"/goods/ne
         initial={initial}
         defaults={{ purity: settings.defaultPurity, labourType: settings.defaultLabourType, labour: settings.defaultLabour }}
         basis={basisOf(settings)}
-        nextTag={formatTag(settings.tagPrefix, settings.tagSeq)}
+        nextTagNo={settings.tagSeq}
+        tagPrefix={settings.tagPrefix}
         rateKg={rate.rateKg}
         today={rate.today}
         suppliers={suppliers}

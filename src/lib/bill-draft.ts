@@ -34,6 +34,8 @@ export type Draft = {
   upi: string;
   bank: string;
   note: string;
+  /** set while a saved bill is being changed (owner) */
+  editId?: number;
 };
 
 const KEY = "sg.billDraft.v2";

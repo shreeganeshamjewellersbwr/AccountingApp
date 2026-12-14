@@ -1,16 +1,17 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Banknote, Building2, Camera, TriangleAlert, Check, Clock, Plus, RotateCcw, ScanBarcode, Smartphone, Tag, Trash } from "lucide-react";
-import { createBill } from "@/app/actions/bills";
+import { createBill, updateBill } from "@/app/actions/bills";
+import type { CustomerHit } from "@/app/api/customers/route";
 import { Dialog } from "@/components/client-ui";
 import { ScannerDialog } from "@/components/scanner-dialog";
 import { useLang, useT } from "@/components/lang";
 import { AffixInput, Button, Card, Divider, Field, Input, StepTitle, cn } from "@/components/ui";
 import { BILL_TYPES, billTotals, labourPerGram, lineCalc, type BillType } from "@/lib/billing";
-import { addLineToDraft, blankLine, clearDraft, draftLineFromItem, updateDraft, useDraft, type DraftLine } from "@/lib/bill-draft";
+import { addLineToDraft, blankLine, clearDraft, draftLineFromItem, updateDraft, useDraft, type Draft, type DraftLine } from "@/lib/bill-draft";
 import { ProductPicker } from "@/components/product-picker";
 import { fmtDate, grams, rs } from "@/lib/format";
 import { productLabel } from "@/lib/products";
@@ -25,12 +26,16 @@ const dec = (s: string) => s.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
 const int = (s: string) => s.replace(/\D/g, "");
 const g3 = (n: number) => (Math.round(n * 1000) / 1000).toLocaleString("en-IN", { maximumFractionDigits: 3 });
 
+/** a saved bill opened for changes (owner) */
+export type EditingBill = { id: number; billNo: number; date: string; draft: Draft };
+
 export function BillComposer({
   nextBillNo,
   today,
   extraProducts,
   rateKg,
   stock,
+  editing = null,
 }: {
   nextBillNo: number;
   today: string;
@@ -39,6 +44,7 @@ export function BillComposer({
   rateKg: number;
   /** stock left per type + item (stockKey) */
   stock: Record<string, StockLevel>;
+  editing?: EditingBill | null;
 }) {
   const router = useRouter();
   const t = useT();
@@ -46,6 +52,17 @@ export function BillComposer({
   const [pending, start] = useTransition();
   const [clearOpen, setClearOpen] = useState(false);
   const [extra, setExtra] = useState(extraProducts);
+  // editing a saved bill: put it on the counter once; leaving without saving gives a clean bill again
+  useEffect(() => {
+    if (!editing) return;
+    updateDraft((x) => (x.editId === editing.id ? x : { ...editing.draft, editId: editing.id }));
+  }, [editing]);
+  const editId = editing?.id;
+  useEffect(() => {
+    if (editId == null) return;
+    return () => clearDraft();
+  }, [editId]);
+  const loaded = !editing || d.editId === editing.id;
   // a fresh bill always shows one empty line to type into (its key stays stable)
   const [firstLine] = useState(() => blankLine());
   const lines = d.lines.length ? d.lines : [firstLine];
@@ -122,7 +139,7 @@ export function BillComposer({
     const err = problem();
     if (err) return void toast.error(err);
     start(async () => {
-      const res = await createBill({
+      const input = {
         customerName: d.customerName,
         mobile: d.mobile,
         lines: lines.map((l) => ({ ...toInput(l), type: l.type, product: l.product.trim(), itemId: l.itemId })),
@@ -130,11 +147,13 @@ export function BillComposer({
         upi: num(d.upi),
         bank: num(d.bank),
         note: d.note,
-      });
+      };
+      const res = editing ? await updateBill(editing.id, input) : await createBill(input);
       if (!res.ok) return void toast.error(res.error);
       clearDraft();
-      toast.success(t(`Bill #${res.data!.billNo} saved`, `बिल #${res.data!.billNo} सेव हुआ`));
-      router.push(`/billing/bills/${res.data!.id}`);
+      toast.success(editing ? t(`Bill #${res.data!.billNo} updated`, `बिल #${res.data!.billNo} बदला गया`) : t(`Bill #${res.data!.billNo} saved`, `बिल #${res.data!.billNo} सेव हुआ`));
+      // the receipt opens by itself, ready to print
+      router.push(`/print/bill/${res.data!.id}?auto=1`);
     });
   }
 
@@ -164,14 +183,19 @@ export function BillComposer({
             action={
               <div className="text-right">
                 <div className="text-[12.5px] text-muted">{t("Bill No.", "बिल नं.")}</div>
-                <div className="num font-display text-[22px] leading-tight font-semibold text-brand">#{nextBillNo}</div>
-                <div className="num text-[12px] text-muted">{fmtDate(today)}</div>
+                <div className="num font-display text-[22px] leading-tight font-semibold text-brand">#{editing ? editing.billNo : nextBillNo}</div>
+                <div className="num text-[12px] text-muted">{fmtDate(editing ? editing.date : today)}</div>
               </div>
             }
           />
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t("Customer name", "ग्राहक का नाम")}>
-              <Input value={d.customerName} onChange={(e) => updateDraft((x) => ({ ...x, customerName: e.target.value }))} placeholder={t("Name", "नाम")} />
+              <Input
+                value={d.customerName}
+                onChange={(e) => updateDraft((x) => ({ ...x, customerName: e.target.value }))}
+                placeholder={t("Name", "नाम")}
+                autoComplete="off"
+              />
             </Field>
             <Field label={t("Mobile no. (optional)", "मोबाइल नं. (ज़रूरी नहीं)")}>
               <AffixInput
@@ -181,9 +205,15 @@ export function BillComposer({
                 onChange={(e) => updateDraft((x) => ({ ...x, mobile: int(e.target.value).slice(0, 10) }))}
                 placeholder={t("10 digits", "10 अंक")}
                 className="pl-12"
+                autoComplete="off"
               />
             </Field>
           </div>
+          <PastCustomers
+            name={d.customerName}
+            mobile={d.mobile}
+            onPick={(c) => updateDraft((x) => ({ ...x, customerName: c.name || x.customerName, mobile: c.mobile || x.mobile }))}
+          />
         </Card>
 
         {/* products */}
@@ -315,12 +345,18 @@ export function BillComposer({
           </div>
         </Card>
         <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mt-3 flex gap-2 rounded-2xl border border-line bg-surface p-2 shadow-[var(--shadow-lift)] lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
-          <Button size="lg" className="flex-1" onClick={save} disabled={pending || tot.payable <= 0}>
-            <Check /> {pending ? t("Saving…", "सेव हो रहा…") : `${t("Save bill", "बिल सेव करें")}${tot.payable > 0 ? ` · ${rs(tot.payable)}` : ""}`}
+          <Button size="lg" className="flex-1" onClick={save} disabled={pending || !loaded || tot.payable <= 0}>
+            <Check /> {pending ? t("Saving…", "सेव हो रहा…") : `${editing ? t("Save changes", "बदलाव सेव करें") : t("Save bill", "बिल सेव करें")}${tot.payable > 0 ? ` · ${rs(tot.payable)}` : ""}`}
           </Button>
-          <Button size="lg" variant="outline" onClick={() => setClearOpen(true)} disabled={pending} title={t("Start a new bill", "नया बिल शुरू करें")}>
-            <RotateCcw /> <span className="hidden sm:inline">{t("Clear", "साफ़")}</span>
-          </Button>
+          {editing ? (
+            <Button size="lg" variant="outline" onClick={() => router.push(`/billing/bills/${editing.id}`)} disabled={pending}>
+              {t("Don’t change", "न बदलें")}
+            </Button>
+          ) : (
+            <Button size="lg" variant="outline" onClick={() => setClearOpen(true)} disabled={pending} title={t("Start a new bill", "नया बिल शुरू करें")}>
+              <RotateCcw /> <span className="hidden sm:inline">{t("Clear", "साफ़")}</span>
+            </Button>
+          )}
         </div>
       </aside>
 
@@ -569,3 +605,53 @@ function LineEditor({
 type StockShort = { none: boolean; left: number; need: number; weighed: boolean };
 
 const typeName = (id: string, lang: "en" | "hi") => BILL_TYPES.find((b) => b.id === id)?.[lang] ?? id;
+
+/* past customers: typing a name (or mobile) shows people who bought before; a tap fills name + mobile */
+function PastCustomers({ name, mobile, onPick }: { name: string; mobile: string; onPick: (c: CustomerHit) => void }) {
+  const t = useT();
+  const [hits, setHits] = useState<CustomerHit[]>([]);
+  const q = mobile.length >= 3 && !name.trim() ? mobile : name.trim();
+
+  useEffect(() => {
+    if (q.length < 2) return;
+    const ctl = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/customers?q=${encodeURIComponent(q)}`, { signal: ctl.signal });
+        if (res.ok) setHits(((await res.json()) as { customers: CustomerHit[] }).customers);
+      } catch {
+        /* typing went on, or offline */
+      }
+    }, 200);
+    return () => {
+      clearTimeout(timer);
+      ctl.abort();
+    };
+  }, [q]);
+
+  const norm = (x: string) => x.trim().toLowerCase();
+  // hide once the bill already has this customer's name and mobile
+  const show = hits.filter((c) => !(norm(c.name) === norm(name) && c.mobile === mobile));
+  if (q.length < 2 || !show.length) return null;
+  return (
+    <div className="mt-3">
+      <div className="mb-1.5 text-[12.5px] text-muted">{t("Bought before — tap to fill", "पहले खरीदा है — भरने के लिए छुएँ")}</div>
+      <div className="flex flex-wrap gap-2">
+        {show.map((c) => (
+          <button
+            key={`${c.name}|${c.mobile}`}
+            type="button"
+            onClick={() => onPick(c)}
+            className="rounded-xl border border-line-strong bg-surface px-3 py-1.5 text-left text-[14px] transition-colors hover:border-brand hover:bg-brand-50"
+          >
+            <span className="font-medium">{c.name || t("(no name)", "(नाम नहीं)")}</span>
+            {c.mobile && <span className="num ml-1.5 text-ink-2">{c.mobile}</span>}
+            <span className="ml-1.5 text-[12px] text-muted">
+              · {c.bills} {c.bills === 1 ? t("bill", "बिल") : t("bills", "बिल")} · {fmtDate(c.lastDate)}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

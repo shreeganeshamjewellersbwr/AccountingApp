@@ -145,10 +145,11 @@ export function ShopSettingsForm({ initial }: { initial: S }) {
       <Card>
         <CardHeader title={t("Defaults", "डिफ़ॉल्ट")} subtitle={t("Pre-filled when adding a new item", "नया आइटम डालते समय पहले से भरे रहेंगे")} />
         <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 sm:p-5">
-          <Field label={t("Tag prefix", "टैग प्रीफ़िक्स")} hint={`${t("Next tag", "अगला टैग")}: ${s.tagPrefix.toUpperCase()}${String(s.tagSeq).padStart(4, "0")}`}>
-            <Input value={s.tagPrefix} onChange={(e) => set("tagPrefix", e.target.value.toUpperCase())} className="num uppercase" />
-          </Field>
-          <Field label={t("Next tag number", "अगला टैग नंबर")}>
+          <Field
+            label={t("Next tag number", "अगला टैग नंबर")}
+            hint={`${t("Next tag", "अगला टैग")}: S-${String(s.tagSeq).padStart(4, "0")} · G- · J- · M- · AU-`}
+            className="col-span-2 sm:col-span-1"
+          >
             <Input inputMode="numeric" value={String(s.tagSeq)} onChange={(e) => set("tagSeq", Number(e.target.value.replace(/\D/g, "")) || 1)} className="num" />
           </Field>
           <Field label={t("Default purity %", "डिफ़ॉल्ट टंच %")}>

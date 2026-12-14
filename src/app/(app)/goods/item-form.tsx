@@ -1,5 +1,6 @@
 "use client";
 
+import { typeTag } from "@/lib/tag-prefix";
 import { useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, ImagePlus, LoaderCircle, RotateCcw, Trash } from "lucide-react";
@@ -46,7 +47,9 @@ type Props = {
   initial: ItemFormInitial;
   defaults: { purity: number; labourType: string; labour: number };
   basis: PricingBasis;
-  nextTag: string;
+  /** the shared counter for auto tags */
+  nextTagNo: number;
+  tagPrefix: string;
   rateKg: number;
   today: string;
   suppliers: string[];
@@ -72,7 +75,8 @@ export function ItemForm(p: Props) {
   const [extra, setExtra] = useState(p.extraProducts);
   const [name, setName] = useState(i.name ?? "");
   const [tag, setTag] = useState(p.mode === "edit" ? (i.tag ?? "") : "");
-  const [suggestedTag, setSuggestedTag] = useState(p.nextTag);
+  const [nextNo, setNextNo] = useState(p.nextTagNo);
+  const suggestedTag = typeTag(type, nextNo, p.tagPrefix);
   const [pcs, setPcs] = useState(String(i.pcs ?? 1));
   const [size, setSize] = useState(i.size ?? "");
   // only the net weight is entered; old entries with a "less" weight open with gross − less
@@ -241,7 +245,8 @@ export function ItemForm(p: Props) {
         // keep type, item, supplier, date, rates, purity and labour for the next entry
         setName("");
         setTag("");
-        setSuggestedTag(bumpTag(savedTag) ?? suggestedTag);
+        // an auto tag used the counter: the next one follows it
+        if (!tag.trim()) setNextNo(tagNumber(savedTag) + 1 || nextNo);
         setPcs("1");
         setSize("");
         setNetIn("");
@@ -609,8 +614,7 @@ function SectionTitle({ children, hint, required }: { children: ReactNode; hint?
 }
 
 /** SG-0012 → SG-0013 (for the "next" suggestion after save) */
-function bumpTag(tag: string): string | null {
-  const m = tag.match(/^(.*?)(\d+)$/);
-  if (!m) return null;
-  return m[1] + String(Number(m[2]) + 1).padStart(m[2].length, "0");
+function tagNumber(tag: string): number {
+  const m = tag.match(/(\d+)$/);
+  return m ? Number(m[1]) : NaN;
 }
