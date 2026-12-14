@@ -3,6 +3,7 @@ import { getDb } from "@/db";
 import { items } from "@/db/schema";
 import { getCurrentUser } from "@/server/auth";
 import { categoriesMatching } from "@/lib/categories";
+import { isShortCode } from "@/lib/barcode";
 
 /** in-stock items for the bill composer: ?q=text  or  ?tag=EXACT (barcode scan) */
 export async function GET(req: Request) {
@@ -45,7 +46,15 @@ export async function GET(req: Request) {
       .from(items)
       .where(and(sql`upper(${items.tag}) = upper(${tag})`))
       .limit(1);
-    return Response.json({ items: rows });
+    if (rows.length || !isShortCode(tag)) return Response.json({ items: rows });
+    // printed tags hold only the number ("0002" for SG-0002)
+    const short = await db
+      .select(cols)
+      .from(items)
+      .where(sql`regexp_replace(${items.tag}, '^\\D*', '') = ${tag}`)
+      .orderBy(sql`case when ${items.status} = 'stock' then 0 else 1 end`, desc(items.id))
+      .limit(1);
+    return Response.json({ items: short });
   }
 
   if (!q) {

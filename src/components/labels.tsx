@@ -8,6 +8,7 @@ import { billTypeLabel } from "@/lib/billing";
 import { productLabel } from "@/lib/products";
 import type { LabelField } from "@/lib/label-fields";
 import { makeT, type Lang } from "@/lib/i18n";
+import { barcodeValue, MODULE_MM } from "@/lib/barcode";
 
 import type { LabelTemplate } from "@/lib/label-fields";
 export type { LabelTemplate };
@@ -108,14 +109,15 @@ function labelText(item: LabelItem, fields: LabelField[], lang: "en" | "hi") {
 
 const g3 = (n: number) => n.toFixed(3);
 
-function Code({ value, type, className }: { value: string; type: CodeType; className?: string }) {
+function Code({ value, type, className, moduleMm = MODULE_MM }: { value: string; type: CodeType; className?: string; moduleMm?: number }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [qr, setQr] = useState("");
+  const [modules, setModules] = useState(0);
 
   useEffect(() => {
     if (type === "barcode" && svgRef.current) {
       try {
-        JsBarcode(svgRef.current, value, {
+        JsBarcode(svgRef.current, barcodeValue(value), {
           format: "CODE128",
           displayValue: false,
           margin: 0,
@@ -125,6 +127,8 @@ function Code({ value, type, className }: { value: string; type: CodeType; class
           lineColor: "#000000",
         });
         svgRef.current.setAttribute("preserveAspectRatio", "none");
+        // drawn 2 units per bar module, no margin
+        setModules(parseFloat(svgRef.current.getAttribute("width") ?? "") / 2 || 0);
       } catch {
         /* invalid characters */
       }
@@ -139,7 +143,14 @@ function Code({ value, type, className }: { value: string; type: CodeType; class
   if (type === "qr") {
     return <span className={cn("block aspect-square [&>svg]:size-full", className)} dangerouslySetInnerHTML={{ __html: qr }} />;
   }
-  return <svg ref={svgRef} className={cn("block w-full", className)} />;
+  // every bar a whole number of printer dots, with a clear gap (quiet zone) on both sides
+  return (
+    <svg
+      ref={svgRef}
+      className={cn("block max-w-full shrink-0", className)}
+      style={modules ? { width: `${modules * moduleMm}mm`, marginInline: `${Math.min(10 * moduleMm, 2.5)}mm` } : { width: "100%" }}
+    />
+  );
 }
 
 /** one label, sized in millimetres so it prints at true size */
@@ -173,7 +184,7 @@ export function Label({
         {/* front */}
         <div className="flex h-full flex-col justify-center overflow-hidden px-[1.2mm] leading-[1.15]" style={{ width: "31mm" }}>
           <div className="flex items-center gap-[1mm]">
-            <Code value={item.tag} type={code} className={code === "qr" ? "h-[6mm] w-[6mm] shrink-0" : "h-[5.4mm] min-w-0 flex-1"} />
+            <Code value={item.tag} type={code} className={code === "qr" ? "h-[6mm] w-[6mm] shrink-0" : "h-[5.4mm]"} />
             {code === "qr" && <div className="num min-w-0 flex-1 truncate text-[7pt] font-bold">{item.tag}</div>}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/sgj-mark.webp" alt="" className="size-[5.6mm] shrink-0 object-contain contrast-125 grayscale invert" />
@@ -208,7 +219,7 @@ export function Label({
             <Code value={item.tag} type="qr" className="h-[10mm] w-[10mm] shrink-0" />
           ) : null}
           <div className="flex min-w-0 flex-1 flex-col justify-center leading-[1.2]">
-            {code === "barcode" && <Code value={item.tag} type="barcode" className="h-[6.2mm]" />}
+            {code === "barcode" && <Code value={item.tag} type="barcode" moduleMm={0.375} className="h-[6.2mm]" />}
             <div className="num mt-[0.6mm] truncate text-[7.2pt] font-bold tracking-tight">{item.tag}</div>
             {code === "qr" && title && <div className="truncate text-[6pt]">{title}</div>}
           </div>
@@ -237,7 +248,7 @@ export function Label({
           <Code value={item.tag} type="qr" className={big ? "h-[19mm] w-[19mm] shrink-0" : "h-[13.5mm] w-[13.5mm] shrink-0"} />
         ) : null}
         <div className={cn("num min-w-0 flex-1 leading-[1.2]", big ? "text-[8.5pt]" : "text-[6.8pt]")}>
-          {code === "barcode" && <Code value={item.tag} type="barcode" className={big ? "mb-[1mm] h-[9mm]" : "mb-[0.6mm] h-[7mm]"} />}
+          {code === "barcode" && <Code value={item.tag} type="barcode" moduleMm={0.375} className={big ? "mb-[1mm] h-[9mm]" : "mb-[0.6mm] h-[7mm]"} />}
           {title && <div className="truncate font-bold">{title}</div>}
           <div className={cn("break-words", big ? "line-clamp-3" : "line-clamp-2")}>{bits.join(" · ")}</div>
         </div>
