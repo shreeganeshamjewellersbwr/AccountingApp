@@ -27,3 +27,9 @@ export function parseLabelFields(v: unknown): LabelField[] {
     .filter((x) => ids.has(x)) as LabelField[];
   return Array.from(new Set(list));
 }
+
+/** label sizes; the two-sided tag comes first */
+export const LABEL_TEMPLATE_IDS = ["tag2", "tag", "label50", "a4"] as const;
+export type LabelTemplate = (typeof LABEL_TEMPLATE_IDS)[number];
+export const asLabelTemplate = (v: unknown): LabelTemplate =>
+  (LABEL_TEMPLATE_IDS as readonly string[]).includes(String(v)) ? (v as LabelTemplate) : "tag2";

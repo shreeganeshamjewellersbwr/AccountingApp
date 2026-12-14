@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
+import { asLabelTemplate } from "@/lib/label-fields";
 import { desc, eq } from "drizzle-orm";
 import { SubNav } from "@/components/client-ui";
 import { PageHeader } from "@/components/ui";
-import type { LabelTemplate } from "@/components/labels";
 import { getDb } from "@/db";
 import { items } from "@/db/schema";
 import { requireUser } from "@/server/auth";
@@ -36,7 +36,7 @@ export default async function BarcodePage({ searchParams }: PageProps<"/barcode"
       .orderBy(desc(items.id))
       .limit(1000),
   ]);
-  const template = (["tag", "label50", "a4"].includes(settings.labelTemplate) ? settings.labelTemplate : "tag") as LabelTemplate;
+  const template = asLabelTemplate(settings.labelTemplate);
 
   return (
     <>

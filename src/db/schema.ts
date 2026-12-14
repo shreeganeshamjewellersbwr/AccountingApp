@@ -44,7 +44,7 @@ export const settings = pgTable("settings", {
   /** 'fine' = silver priced on net × tunch (spec default); 'net' = priced on net weight */
   pricingBasis: text("pricing_basis").notNull().default("fine"),
   paperSize: text("paper_size").notNull().default("58"),
-  labelTemplate: text("label_template").notNull().default("tag"),
+  labelTemplate: text("label_template").notNull().default("tag2"),
   /** India import duty % added to the international silver price for the live estimate */
   importDuty: pct("import_duty").notNull().default(15),
   extraCategories: jsonb("extra_categories").$type<string[]>().notNull().default([]),

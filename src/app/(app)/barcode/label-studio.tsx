@@ -198,56 +198,71 @@ export function LabelStudio({
           </div>
         </Card>
 
-        <Card className="p-4">
-          <div className="mb-2 flex items-baseline justify-between gap-2">
-            <span className="text-[13px] font-medium text-ink-2">{tr("What to print on the tag", "टैग पर क्या छापें")}</span>
-            <span className="text-[11.5px] text-muted">{tr("Tap to add or remove", "जोड़ने / हटाने के लिए दबाएँ")}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setFields([]);
-              localStorage.setItem(FIELDS_KEY, "");
-            }}
-            className={cn(
-              "mb-2 flex w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all",
-              fields.length === 0 ? "border-brand bg-brand-50 ring-2 ring-brand/15" : "border-line hover:border-line-strong",
+        {template === "tag2" ? (
+          <Card className="p-4 text-[13px] text-ink-2">
+            <div className="mb-1 font-medium">{tr("What this tag prints", "इस टैग पर क्या छपेगा")}</div>
+            <div>
+              <b>{tr("Front", "आगे")}:</b> {tr("barcode, logo, tag no., party name, purchase rate (PR)", "बारकोड, लोगो, टैग नं., पार्टी का नाम, खरीद भाव (PR)")}
+            </div>
+            <div>
+              <b>{tr("Back", "पीछे")}:</b> {tr("item, purity, labour, net weight", "आइटम, टंच, मज़दूरी, नेट वज़न")}
+            </div>
+            {!isOwner && (
+              <p className="mt-2 text-[12px] text-muted">{tr("Party and PR print only when the owner prints.", "पार्टी और PR सिर्फ़ मालिक के प्रिंट करने पर छपते हैं।")}</p>
             )}
-          >
-            <Lock className="mt-0.5 size-4 shrink-0 text-brand" />
-            <span>
-              <span className="block text-[14px] font-medium">{tr("Only barcode + tag number (private)", "सिर्फ़ बारकोड + टैग नंबर (प्राइवेट)")}</span>
-              <span className="text-[12px] text-muted">
-                {tr(
-                  "Others see just the number. Type, item, weight, labour and purchase show only when you scan it in this app.",
-                  "दूसरों को सिर्फ़ नंबर दिखेगा। प्रकार, आइटम, वज़न, मज़दूरी और खरीद सिर्फ़ इस ऐप में स्कैन करने पर दिखेंगे।",
-                )}
+          </Card>
+        ) : (
+        <Card className="p-4">
+            <div className="mb-2 flex items-baseline justify-between gap-2">
+              <span className="text-[13px] font-medium text-ink-2">{tr("What to print on the tag", "टैग पर क्या छापें")}</span>
+              <span className="text-[11.5px] text-muted">{tr("Tap to add or remove", "जोड़ने / हटाने के लिए दबाएँ")}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setFields([]);
+                localStorage.setItem(FIELDS_KEY, "");
+              }}
+              className={cn(
+                "mb-2 flex w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all",
+                fields.length === 0 ? "border-brand bg-brand-50 ring-2 ring-brand/15" : "border-line hover:border-line-strong",
+              )}
+            >
+              <Lock className="mt-0.5 size-4 shrink-0 text-brand" />
+              <span>
+                <span className="block text-[14px] font-medium">{tr("Only barcode + tag number (private)", "सिर्फ़ बारकोड + टैग नंबर (प्राइवेट)")}</span>
+                <span className="text-[12px] text-muted">
+                  {tr(
+                    "Others see just the number. Type, item, weight, labour and purchase show only when you scan it in this app.",
+                    "दूसरों को सिर्फ़ नंबर दिखेगा। प्रकार, आइटम, वज़न, मज़दूरी और खरीद सिर्फ़ इस ऐप में स्कैन करने पर दिखेंगे।",
+                  )}
+                </span>
               </span>
-            </span>
-          </button>
-          <div className="mb-1.5 text-[12px] text-muted">{tr("Or also print:", "या ये भी छापें:")}</div>
-          <div className="flex flex-wrap gap-1.5">
-            {LABEL_FIELDS.filter((f) => isOwner || !("owner" in f)).map((f) => (
-              <Chip key={f.id} active={fields.includes(f.id)} onClick={() => toggleField(f.id)} className="py-1 text-[12.5px]">
-                {f[lang]}
-              </Chip>
-            ))}
-          </div>
-          {isOwner && fields.some((f) => f === "supplier" || f === "prate" || f === "plabour") && (
-            <p className="mt-2 rounded-lg bg-warn-50 px-3 py-2 text-[12px] text-warn">
+            </button>
+            <div className="mb-1.5 text-[12px] text-muted">{tr("Or also print:", "या ये भी छापें:")}</div>
+            <div className="flex flex-wrap gap-1.5">
+              {LABEL_FIELDS.filter((f) => isOwner || !("owner" in f)).map((f) => (
+                <Chip key={f.id} active={fields.includes(f.id)} onClick={() => toggleField(f.id)} className="py-1 text-[12.5px]">
+                  {f[lang]}
+                </Chip>
+              ))}
+            </div>
+            {isOwner && fields.some((f) => f === "supplier" || f === "prate" || f === "plabour") && (
+              <p className="mt-2 rounded-lg bg-warn-50 px-3 py-2 text-[12px] text-warn">
+                {tr(
+                  "Customers can read the tag — purchase details will be visible to them.",
+                  "ग्राहक टैग पढ़ सकते हैं — खरीद की जानकारी उन्हें भी दिखेगी।",
+                )}
+              </p>
+            )}
+            <p className="mt-2 text-[11.5px] text-muted">
               {tr(
-                "Customers can read the tag — purchase details will be visible to them.",
-                "ग्राहक टैग पढ़ सकते हैं — खरीद की जानकारी उन्हें भी दिखेगी।",
+                "The barcode holds only the tag number — any other scanner app shows just that. Scanning it on a bill here fills type, item and labour.",
+                "बारकोड में सिर्फ़ टैग नंबर होता है — किसी और स्कैनर ऐप में बस वही दिखेगा। यहाँ बिल में स्कैन करते ही प्रकार, आइटम और मज़दूरी भर जाते हैं।",
               )}
             </p>
-          )}
-          <p className="mt-2 text-[11.5px] text-muted">
-            {tr(
-              "The barcode holds only the tag number — any other scanner app shows just that. Scanning it on a bill here fills type, item and labour.",
-              "बारकोड में सिर्फ़ टैग नंबर होता है — किसी और स्कैनर ऐप में बस वही दिखेगा। यहाँ बिल में स्कैन करते ही प्रकार, आइटम और मज़दूरी भर जाते हैं।",
-            )}
-          </p>
-        </Card>
+          </Card>
+        )}
 
         <Card className="p-4">
           <div className="mb-3 flex items-center justify-between">

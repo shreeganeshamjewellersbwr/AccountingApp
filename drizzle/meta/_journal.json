@@ -15,6 +15,20 @@
       "when": 1797233722928,
       "tag": "0001_stock_by_weight",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797237878013,
+      "tag": "0002_two_sided_tag",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797237886322,
+      "tag": "0003_label_default",
+      "breakpoints": true
     }
   ]
 }

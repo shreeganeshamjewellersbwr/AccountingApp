@@ -1,0 +1,1 @@
+ALTER TABLE "settings" ALTER COLUMN "label_template" SET DEFAULT 'tag2';

@@ -1,5 +1,6 @@
 "use server";
 
+import { LABEL_TEMPLATE_IDS } from "@/lib/label-fields";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -30,7 +31,7 @@ const settingsInput = (t: T) =>
   defaultLabour: z.number().min(0).max(1_000_000),
   pricingBasis: z.enum(["fine", "net"]),
   paperSize: z.enum(["58", "80", "a5"]),
-  labelTemplate: z.enum(["tag", "label50", "a4"]),
+  labelTemplate: z.enum(LABEL_TEMPLATE_IDS),
   printLang: z.enum(["en", "hi"]),
   importDuty: z.number().min(0).max(60),
 });

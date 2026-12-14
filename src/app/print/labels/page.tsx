@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { asLabelTemplate } from "@/lib/label-fields";
 import { Suspense } from "react";
 import { inArray } from "drizzle-orm";
-import type { CodeType, LabelTemplate } from "@/components/labels";
+import type { CodeType } from "@/components/labels";
 import { OWNER_LABEL_FIELDS, parseLabelFields } from "@/lib/label-fields";
 import { getDb } from "@/db";
 import { items } from "@/db/schema";
@@ -22,7 +23,7 @@ async function LabelsData({ searchParams }: { searchParams: PageProps<"/print/la
     .map(Number)
     .filter((n) => Number.isInteger(n) && n > 0)
     .slice(0, 1000);
-  const template = (["tag", "label50", "a4"].includes(String(sp.tpl)) ? sp.tpl : "tag") as LabelTemplate;
+  const template = asLabelTemplate(sp.tpl);
   const code = (sp.code === "qr" ? "qr" : "barcode") as CodeType;
   // purchase details print only for the owner
   const fields = parseLabelFields(sp.f).filter((f) => user.isOwner || !OWNER_LABEL_FIELDS.has(f));

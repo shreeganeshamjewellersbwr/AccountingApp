@@ -9,7 +9,8 @@ import { productLabel } from "@/lib/products";
 import type { LabelField } from "@/lib/label-fields";
 import { makeT, type Lang } from "@/lib/i18n";
 
-export type LabelTemplate = "tag" | "label50" | "a4";
+import type { LabelTemplate } from "@/lib/label-fields";
+export type { LabelTemplate };
 export type CodeType = "barcode" | "qr";
 
 export const TEMPLATES: Record<
@@ -23,6 +24,17 @@ export const TEMPLATES: Record<
     h: number;
   }
 > = {
+  tag2: {
+    name: { en: "Two-sided tag (front + back)", hi: "दो तरफ़ा टैग (आगे + पीछे)" },
+    size: { en: "95 × 12 mm", hi: "95 × 12 mm" },
+    hint: {
+      en: "Front: barcode, logo, party, PR · Back: item, purity, labour, net weight",
+      hi: "आगे: बारकोड, लोगो, पार्टी, PR · पीछे: आइटम, टंच, मज़दूरी, नेट वज़न",
+    },
+    page: "@page { size: 95mm 12mm; margin: 0 }",
+    w: 95,
+    h: 12,
+  },
   tag: {
     name: { en: "Jewellery tag (dumbbell)", hi: "ज्वेलरी टैग (डम्बल)" },
     size: { en: "95 × 12 mm", hi: "95 × 12 mm" },
@@ -150,6 +162,42 @@ export function Label({
   const t = TEMPLATES[template];
   const { title, bits } = labelText(item, fields, lang);
   const showShop = fields.includes("shop");
+
+  if (template === "tag2") {
+    // fixed layout: the front flap stays with the shop, the back flap is what the customer reads
+    const tr = makeT(lang);
+    const labour = item.labour > 0 ? `₹${item.labour}${item.labourType === "fixed" ? tr("/pc", "/पीस") : "/g"}` : "—";
+    const front = [item.supplier, item.purchaseRateKg ? `PR ${inr(item.purchaseRateKg)}` : ""].filter(Boolean).join(" · ");
+    return (
+      <div className="label-box flex bg-white text-black" style={{ width: `${t.w}mm`, height: `${t.h}mm` }}>
+        {/* front */}
+        <div className="flex h-full flex-col justify-center overflow-hidden px-[1.2mm] leading-[1.15]" style={{ width: "31mm" }}>
+          <div className="flex items-center gap-[1mm]">
+            <Code value={item.tag} type={code} className={code === "qr" ? "h-[6mm] w-[6mm] shrink-0" : "h-[5.4mm] min-w-0 flex-1"} />
+            {code === "qr" && <div className="num min-w-0 flex-1 truncate text-[7pt] font-bold">{item.tag}</div>}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/sgj-mark.webp" alt="" className="size-[5.6mm] shrink-0 object-contain contrast-125 grayscale invert" />
+          </div>
+          {code === "barcode" && <div className="num mt-[0.3mm] truncate text-[5.8pt] font-bold tracking-tight">{item.tag}</div>}
+          <div className="num truncate text-[5.8pt]">{front || "\u00a0"}</div>
+        </div>
+        <div style={{ width: "33mm" }} />
+        {/* back */}
+        <div className="num flex h-full flex-col justify-center overflow-hidden px-[1.2mm] text-[5.8pt] leading-[1.18]" style={{ width: "31mm" }}>
+          <div className="truncate font-bold">{productLabel(item.category, lang)}</div>
+          <div className="truncate">
+            {tr("Purity", "टंच")} {item.purity}%
+          </div>
+          <div className="truncate">
+            {tr("Labour", "मज़दूरी")} {labour}
+          </div>
+          <div className="truncate">
+            {tr("Net", "नेट")} {g3(item.netWt)} g
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (template === "tag") {
     // two printable flaps (≈30 mm each) joined by an unprinted tail

@@ -1,5 +1,6 @@
 "use client";
 
+import { asLabelTemplate } from "@/lib/label-fields";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, Pencil, Plus, X } from "lucide-react";
@@ -46,7 +47,7 @@ export function ShopSettingsForm({ initial }: { initial: S }) {
         defaultLabourType: s.defaultLabourType === "fixed" ? "fixed" : "per_gram",
         pricingBasis: s.pricingBasis === "net" ? "net" : "fine",
         paperSize: (["58", "80", "a5"].includes(s.paperSize) ? s.paperSize : "58") as "58" | "80" | "a5",
-        labelTemplate: (["tag", "label50", "a4"].includes(s.labelTemplate) ? s.labelTemplate : "tag") as "tag" | "label50" | "a4",
+        labelTemplate: asLabelTemplate(s.labelTemplate),
         printLang: s.printLang === "hi" ? "hi" : "en",
         importDuty: Number(s.importDuty) || 0,
       });
@@ -189,6 +190,7 @@ export function ShopSettingsForm({ initial }: { initial: S }) {
           </Field>
           <Field label={t("Label size", "लेबल साइज़")}>
             <Select value={s.labelTemplate} onChange={(e) => set("labelTemplate", e.target.value)}>
+              <option value="tag2">{t("Two-sided tag 95×12 (front + back)", "दो तरफ़ा टैग 95×12 (आगे + पीछे)")}</option>
               <option value="tag">{t("Jewellery tag 95×12", "ज्वेलरी टैग 95×12")}</option>
               <option value="label50">{t("Thermal label 50×25", "थर्मल लेबल 50×25")}</option>
               <option value="a4">{t("A4 sheet, 24 labels", "A4 शीट 24 लेबल")}</option>
