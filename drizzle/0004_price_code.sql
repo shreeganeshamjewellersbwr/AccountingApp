@@ -1,0 +1,1 @@
+ALTER TABLE "settings" ADD COLUMN "price_code" text DEFAULT '' NOT NULL;

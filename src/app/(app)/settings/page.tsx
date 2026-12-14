@@ -53,6 +53,7 @@ export default async function SettingsPage() {
                 pricingBasis: s.pricingBasis,
                 paperSize: s.paperSize,
                 labelTemplate: s.labelTemplate,
+                priceCode: s.priceCode,
                 printLang: s.printLang,
                 importDuty: s.importDuty,
               }}

@@ -17,6 +17,7 @@ export function PrintLabels({
   code,
   fields,
   shopName,
+  priceCode,
   printLang,
 }: {
   items: LabelItem[];
@@ -24,6 +25,8 @@ export function PrintLabels({
   code: CodeType;
   fields: LabelField[];
   shopName: string;
+  /** secret price code, owner only */
+  priceCode: string;
   printLang: Lang;
 }) {
   const router = useRouter();
@@ -97,7 +100,7 @@ export function PrintLabels({
       >
         {items.map((it) => (
           <div key={it.id} className={template === "a4" ? "" : "shadow-[0_4px_14px_-6px_rgb(0_0_0/0.35)] ring-1 ring-black/10 print:shadow-none print:ring-0"}>
-            <Label lang={printLang} item={it} template={template} code={code} shopName={shopName} fields={fields} />
+            <Label lang={printLang} item={it} template={template} code={code} shopName={shopName} priceCode={priceCode} fields={fields} />
           </div>
         ))}
       </div>

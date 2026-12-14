@@ -50,6 +50,7 @@ export default async function BarcodePage({ searchParams }: PageProps<"/barcode"
         items={rows.map((r) => ({ ...r, labelPrintedAt: r.labelPrintedAt ? r.labelPrintedAt.toISOString() : null }))}
         preselect={preselect}
         shopName={settings.shopName}
+        priceCode={user.isOwner ? settings.priceCode : ""}
         printLang={asLang(settings.printLang)}
         defaultTemplate={template}
         isOwner={user.isOwner}

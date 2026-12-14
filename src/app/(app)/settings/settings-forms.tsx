@@ -1,6 +1,7 @@
 "use client";
 
 import { asLabelTemplate } from "@/lib/label-fields";
+import { CODE_DIGITS, isValidPriceCode, prOnTag } from "@/lib/price-code";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, Pencil, Plus, X } from "lucide-react";
@@ -26,9 +27,18 @@ type S = {
   pricingBasis: string;
   paperSize: string;
   labelTemplate: string;
+  priceCode: string;
   printLang: string;
   importDuty: number;
 };
+
+/** shows what each digit becomes, and a sample rate, so the owner can check the code */
+function priceCodeHint(code: string, t: (en: string, hi: string) => string): string {
+  if (!code) return t("Empty: tags show PR as plain numbers like 2.60", "खाली: टैग पर PR सीधे अंकों में, जैसे 2.60");
+  if (!isValidPriceCode(code)) return t("Needs 10 different letters", "10 अलग-अलग अक्षर चाहिए");
+  const map = [...CODE_DIGITS].map((d, i) => `${d}=${code[i]}`).join(" ");
+  return `${map} · 2.60 → ${prOnTag(260_000, code)}`;
+}
 
 export function ShopSettingsForm({ initial }: { initial: S }) {
   const router = useRouter();
@@ -190,11 +200,25 @@ export function ShopSettingsForm({ initial }: { initial: S }) {
           </Field>
           <Field label={t("Label size", "लेबल साइज़")}>
             <Select value={s.labelTemplate} onChange={(e) => set("labelTemplate", e.target.value)}>
-              <option value="tag2">{t("Two-sided tag 95×12 (front + back)", "दो तरफ़ा टैग 95×12 (आगे + पीछे)")}</option>
+              <option value="tag2">{t("Two-sided folding tag (front + back)", "दो तरफ़ा मोड़ने वाला टैग (आगे + पीछे)")}</option>
               <option value="tag">{t("Jewellery tag 95×12", "ज्वेलरी टैग 95×12")}</option>
               <option value="label50">{t("Thermal label 50×25", "थर्मल लेबल 50×25")}</option>
               <option value="a4">{t("A4 sheet, 24 labels", "A4 शीट 24 लेबल")}</option>
             </Select>
+          </Field>
+          <Field
+            label={t("Secret price code", "गुप्त भाव कोड")}
+            hint={priceCodeHint(s.priceCode, t)}
+          >
+            <Input
+              value={s.priceCode}
+              maxLength={10}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={t("10 letters, e.g. BLACKHORSE", "10 अक्षर, जैसे BLACKHORSE")}
+              onChange={(e) => set("priceCode", e.target.value.toUpperCase().replace(/[^A-Z]/g, ""))}
+              className="num uppercase tracking-[0.2em]"
+            />
           </Field>
         </div>
       </Card>

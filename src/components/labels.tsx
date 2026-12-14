@@ -9,6 +9,7 @@ import { productLabel } from "@/lib/products";
 import type { LabelField } from "@/lib/label-fields";
 import { makeT, type Lang } from "@/lib/i18n";
 import { barcodeValue, MODULE_MM } from "@/lib/barcode";
+import { prOnTag } from "@/lib/price-code";
 
 import type { LabelTemplate } from "@/lib/label-fields";
 export type { LabelTemplate };
@@ -27,14 +28,14 @@ export const TEMPLATES: Record<
 > = {
   tag2: {
     name: { en: "Two-sided folding tag (front + back)", hi: "दो तरफ़ा मोड़ने वाला टैग (आगे + पीछे)" },
-    size: { en: "95 × 15 mm, with tail", hi: "95 × 15 mm, पूँछ वाला" },
+    size: { en: "95 × 18 mm, with tail", hi: "95 × 18 mm, पूँछ वाला" },
     hint: {
       en: "Front: barcode, logo, party, PR · Back: item, purity, Sil+, net weight · Tail left blank",
       hi: "आगे: बारकोड, लोगो, पार्टी, PR · पीछे: आइटम, टंच, Sil+, नेट वज़न · पूँछ खाली",
     },
-    page: "@page { size: 95mm 15mm; margin: 0 }",
+    page: "@page { size: 95mm 18mm; margin: 0 }",
     w: 95,
-    h: 15,
+    h: 18,
   },
   tag: {
     name: { en: "Jewellery tag (dumbbell)", hi: "ज्वेलरी टैग (डम्बल)" },
@@ -84,7 +85,7 @@ export type LabelItem = {
 const inr = (n: number) => Math.round(n).toLocaleString("en-IN");
 
 /** the label's title and its detail bits, from the chosen fields */
-function labelText(item: LabelItem, fields: LabelField[], lang: "en" | "hi") {
+function labelText(item: LabelItem, fields: LabelField[], lang: "en" | "hi", priceCode = "") {
   const on = new Set(fields);
   const tr = makeT(lang);
   const title = [
@@ -102,7 +103,7 @@ function labelText(item: LabelItem, fields: LabelField[], lang: "en" | "hi") {
   if (on.has("labour") && item.labour > 0) bits.push(`${tr("L", "म")} ₹${item.labour}${item.labourType === "fixed" ? "" : "/g"}`);
   if (on.has("price") && item.fixedSalePrice) bits.push(`₹${inr(item.fixedSalePrice)}`);
   if (on.has("supplier") && item.supplier) bits.push(item.supplier);
-  if (on.has("prate") && item.purchaseRateKg) bits.push(`${tr("PR", "खभा")} ${inr(item.purchaseRateKg)}`);
+  if (on.has("prate") && item.purchaseRateKg) bits.push(`${tr("PR", "खभा")} ${prOnTag(item.purchaseRateKg, priceCode)}`);
   if (on.has("plabour") && item.purchaseLabourG != null) bits.push(`${tr("PL", "खम")} ${item.purchaseLabourG}`);
   return { title, bits };
 }
@@ -161,6 +162,7 @@ export function Label({
   shopName,
   fields,
   lang,
+  priceCode = "",
 }: {
   item: LabelItem;
   template: LabelTemplate;
@@ -169,9 +171,11 @@ export function Label({
   fields: LabelField[];
   /** the shop's print language */
   lang: Lang;
+  /** secret letters for the purchase rate (owner only) */
+  priceCode?: string;
 }) {
   const t = TEMPLATES[template];
-  const { title, bits } = labelText(item, fields, lang);
+  const { title, bits } = labelText(item, fields, lang, priceCode);
   const showShop = fields.includes("shop");
 
   if (template === "tag2") {
@@ -179,29 +183,30 @@ export function Label({
     const tr = makeT(lang);
     // silver rate + labour, written the shop's way: "Sil+ 25"
     const labour = `Sil+ ${item.labour}`;
-    const front = [item.supplier, item.purchaseRateKg ? `PR ${inr(item.purchaseRateKg)}` : ""].filter(Boolean).join(" · ");
+    const front = [item.supplier, item.purchaseRateKg ? `PR ${prOnTag(item.purchaseRateKg, priceCode)}` : ""].filter(Boolean).join(" · ");
     return (
       // measured on the shop's tag: it folds at ≈33 mm and the thin tail starts at ≈68 mm.
       // The first 2 mm don't reach the printer, so each flap's text sits centred inside its flap.
-      <div className="label-box flex bg-white text-black" style={{ width: `${t.w}mm`, height: `${t.h}mm` }}>
+      // This printer starts each page ≈3 mm before the tag's edge, so the 15 mm tag is the bottom 15 mm of the page.
+      <div className="label-box flex bg-white text-black" style={{ width: `${t.w}mm`, height: `${t.h}mm`, paddingTop: "3mm" }}>
         {/* front flap */}
         <div className="flex h-full flex-col items-center justify-center overflow-hidden leading-[1.15]" style={{ marginLeft: "2.5mm", width: "29.5mm" }}>
           <div className="flex items-center gap-[0.6mm]">
             <div className="flex flex-col items-center">
               <Code value={item.tag} type={code} className={code === "qr" ? "h-[8mm] w-[8mm] shrink-0" : "h-[7mm]"} />
-              <div className="num mt-[0.3mm] text-[8pt] font-extrabold tracking-tight">{item.tag}</div>
+              <div className="num mt-[0.3mm] text-[8.5pt] font-black tracking-tight">{item.tag}</div>
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/sgj-mark-print.png" alt="" className="h-[9.5mm] w-auto shrink-0 object-contain" />
           </div>
-          <div className="num max-w-full truncate text-[6.8pt] font-bold tracking-tight">{front || "\u00a0"}</div>
+          <div className="num max-w-full truncate text-[7pt] font-extrabold tracking-tight">{front || "\u00a0"}</div>
         </div>
         {/* fold */}
         <div className="shrink-0" style={{ width: "3mm" }} />
         {/* back flap */}
         <div className="flex h-full items-center justify-center overflow-hidden" style={{ width: "33mm" }}>
-          <div className="num max-w-full text-[8pt] font-bold leading-[1.15]">
-            <div className="truncate text-[9pt] font-extrabold">{productLabel(item.category, lang)}</div>
+          <div className="num max-w-full text-[8.5pt] font-extrabold leading-[1.1]">
+            <div className="truncate text-[9.5pt] font-black">{productLabel(item.category, lang)}</div>
             <div className="truncate">
               {tr("Purity", "टंच")} {item.purity}%
             </div>

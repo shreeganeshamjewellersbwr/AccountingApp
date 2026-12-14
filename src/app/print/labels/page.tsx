@@ -50,6 +50,7 @@ async function LabelsData({ searchParams }: { searchParams: PageProps<"/print/la
         code={code}
         fields={fields}
         shopName={settings.shopName}
+        priceCode={user.isOwner ? settings.priceCode : ""}
         printLang={asLang(settings.printLang)}
       />
     </LangProvider>

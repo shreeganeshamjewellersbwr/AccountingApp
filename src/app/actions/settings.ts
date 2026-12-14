@@ -1,6 +1,7 @@
 "use server";
 
 import { LABEL_TEMPLATE_IDS } from "@/lib/label-fields";
+import { isValidPriceCode } from "@/lib/price-code";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -32,6 +33,11 @@ const settingsInput = (t: T) =>
   pricingBasis: z.enum(["fine", "net"]),
   paperSize: z.enum(["58", "80", "a5"]),
   labelTemplate: z.enum(LABEL_TEMPLATE_IDS),
+  priceCode: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine(isValidPriceCode, t("Secret code: 10 different English letters, or leave it empty", "गुप्त कोड: 10 अलग-अलग अंग्रेज़ी अक्षर, या खाली छोड़ें")),
   printLang: z.enum(["en", "hi"]),
   importDuty: z.number().min(0).max(60),
 });

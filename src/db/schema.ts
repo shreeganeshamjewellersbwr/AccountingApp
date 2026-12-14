@@ -45,6 +45,8 @@ export const settings = pgTable("settings", {
   pricingBasis: text("pricing_basis").notNull().default("fine"),
   paperSize: text("paper_size").notNull().default("58"),
   labelTemplate: text("label_template").notNull().default("tag2"),
+  /** secret price code: 10 letters for digits 1-9,0 (owner only; empty = plain digits) */
+  priceCode: text("price_code").notNull().default(""),
   /** India import duty % added to the international silver price for the live estimate */
   importDuty: pct("import_duty").notNull().default(15),
   extraCategories: jsonb("extra_categories").$type<string[]>().notNull().default([]),

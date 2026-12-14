@@ -20,6 +20,7 @@ export function LabelStudio({
   items,
   preselect,
   shopName,
+  priceCode,
   printLang,
   defaultTemplate,
   isOwner,
@@ -27,6 +28,8 @@ export function LabelStudio({
   items: StudioItem[];
   preselect: number[];
   shopName: string;
+  /** secret price code, owner only */
+  priceCode: string;
   printLang: Lang;
   defaultTemplate: LabelTemplate;
   isOwner: boolean;
@@ -275,7 +278,7 @@ export function LabelStudio({
             {chosen.length ? (
               chosen.slice(0, 3).map((it) => (
                 <div key={it.id} className="shadow-[0_4px_14px_-6px_rgb(0_0_0/0.35)] ring-1 ring-black/10">
-                  <Label item={it} template={template} code={code} shopName={shopName} fields={fields} lang={printLang} />
+                  <Label item={it} template={template} code={code} shopName={shopName} priceCode={priceCode} fields={fields} lang={printLang} />
                 </div>
               ))
             ) : (
