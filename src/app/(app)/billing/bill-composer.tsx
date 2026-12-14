@@ -1,11 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Banknote, Building2, Camera, Check, Clock, Plus, RotateCcw, ScanBarcode, Smartphone, Tag, Trash, X } from "lucide-react";
+import { Banknote, Building2, Camera, TriangleAlert, Check, Clock, Plus, RotateCcw, ScanBarcode, Smartphone, Tag, Trash } from "lucide-react";
 import { createBill } from "@/app/actions/bills";
-import { addProduct } from "@/app/actions/products";
 import { Dialog } from "@/components/client-ui";
 import { ScannerDialog } from "@/components/scanner-dialog";
 import { useLang, useT } from "@/components/lang";
@@ -13,8 +12,11 @@ import { useLiveSilver } from "@/components/live-silver";
 import { AffixInput, Button, Card, Divider, Field, Input, StepTitle, cn } from "@/components/ui";
 import { BILL_TYPES, billTotals, labourPerGram, lineCalc, type BillType } from "@/lib/billing";
 import { addLineToDraft, blankLine, clearDraft, draftLineFromItem, updateDraft, useDraft, type DraftLine } from "@/lib/bill-draft";
-import { productOptions } from "@/lib/products";
-import { fmtDate, rs } from "@/lib/format";
+import { ProductPicker } from "@/components/product-picker";
+import { fmtDate, grams, rs } from "@/lib/format";
+import { productLabel } from "@/lib/products";
+import { lineNeed, stockKey, type StockLevel } from "@/lib/stock";
+import Link from "next/link";
 
 const num = (s: string) => {
   const n = Number(s);
@@ -29,12 +31,15 @@ export function BillComposer({
   today,
   extraProducts,
   rateKg,
+  stock,
 }: {
   nextBillNo: number;
   today: string;
   extraProducts: Record<BillType, string[]>;
   /** the shop's silver rate for today, ₹/kg (0 when not set) */
   rateKg: number;
+  /** stock left per type + item (stockKey) */
+  stock: Record<string, StockLevel>;
 }) {
   const router = useRouter();
   const t = useT();
@@ -49,6 +54,27 @@ export function BillComposer({
   const lines = d.lines.length ? d.lines : [firstLine];
   const calcs = lines.map((l) => lineCalc(toInput(l)));
   const tot = billTotals(lines.map(toInput), { cash: num(d.cash), upi: num(d.upi), bank: num(d.bank) });
+
+  // what the whole bill needs of each item, to warn when stock is less
+  const needs = new Map<string, { wt: number; pcs: number }>();
+  for (const l of lines) {
+    if (!l.product.trim()) continue;
+    const k = stockKey(l.type, l.product);
+    const n = lineNeed(num(l.qty), num(l.weight));
+    const prev = needs.get(k) ?? { wt: 0, pcs: 0 };
+    needs.set(k, { wt: prev.wt + n.wt, pcs: prev.pcs + n.pcs });
+  }
+  function shortOf(l: DraftLine): StockShort | null {
+    if (!l.product.trim()) return null;
+    const k = stockKey(l.type, l.product);
+    const need = needs.get(k)!;
+    const have = stock[k];
+    if (!have) return { none: true, left: 0, need: need.wt, weighed: true };
+    if (have.weighed ? need.wt > have.wt + 0.0005 : need.pcs > have.pcs) {
+      return { none: false, left: have.weighed ? have.wt : have.pcs, need: have.weighed ? need.wt : need.pcs, weighed: have.weighed };
+    }
+    return null;
+  }
 
   function setLine(key: string, patch: Partial<DraftLine>) {
     updateDraft((x) => {
@@ -189,8 +215,13 @@ export function BillComposer({
                 n={i + 1}
                 line={l}
                 calc={calcs[i]}
+                short={shortOf(l)}
                 extra={extra[l.type] ?? []}
-                onChange={(p) => setLine(l.key, p)}
+                onChange={(p) => {
+                  // picking an item that is in stock fills its labour (when none typed yet)
+                  const lab = p.product && !l.itemId && !l.labour.trim() ? stock[stockKey(p.type ?? l.type, p.product)]?.labour : null;
+                  setLine(l.key, lab ? { ...p, labour: String(lab) } : p);
+                }}
                 onRemove={lines.length > 1 ? () => removeLine(l.key) : undefined}
                 onAddedProduct={(type, name) => setExtra((x) => ({ ...x, [type]: [...(x[type] ?? []), name] }))}
               />
@@ -411,6 +442,7 @@ function LineEditor({
   n,
   line: l,
   calc: c,
+  short,
   extra,
   onChange,
   onRemove,
@@ -419,6 +451,7 @@ function LineEditor({
   n: number;
   line: DraftLine;
   calc: ReturnType<typeof lineCalc>;
+  short: StockShort | null;
   extra: string[];
   onChange: (p: Partial<DraftLine>) => void;
   onRemove?: () => void;
@@ -492,6 +525,33 @@ function LineEditor({
           <AffixInput prefix="₹" inputMode="decimal" value={l.discount} onChange={(e) => onChange({ discount: dec(e.target.value) })} placeholder="0" />
         </Field>
       </div>
+      {short && (
+        <div role="alert" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-danger/30 bg-danger-50 px-3 py-2.5 text-[13.5px] text-danger">
+          <TriangleAlert className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1">
+            {short.none
+              ? t(
+                  `No ${productLabel(l.product, "en")} (${typeName(l.type, "en")}) in stock — add stock first.`,
+                  `${productLabel(l.product, "hi")} (${typeName(l.type, "hi")}) स्टॉक में नहीं है — पहले स्टॉक जोड़ें।`,
+                )
+              : short.weighed
+                ? t(
+                    `Stock is less: only ${grams(short.left)} left, this bill needs ${grams(short.need)}. Add more stock.`,
+                    `स्टॉक कम है: सिर्फ़ ${grams(short.left)} बचा है, इस बिल में ${grams(short.need)} चाहिए। और स्टॉक जोड़ें।`,
+                  )
+                : t(
+                    `Stock is less: only ${short.left} pcs left, this bill needs ${short.need}. Add more stock.`,
+                    `स्टॉक कम है: सिर्फ़ ${short.left} पीस बचे हैं, इस बिल में ${short.need} चाहिए। और स्टॉक जोड़ें।`,
+                  )}
+          </span>
+          <Link
+            href={`/goods/new?${new URLSearchParams({ type: l.type, item: l.product.trim() })}`}
+            className="rounded-lg bg-danger px-2.5 py-1 text-[12.5px] font-semibold text-white hover:opacity-90"
+          >
+            {t("Add stock", "स्टॉक जोड़ें")}
+          </Link>
+        </div>
+      )}
       {l.type !== "gold" && l.type !== "mrp" && liveG > 0 && (
         <p className="mt-1.5 text-[13px] text-muted">{t(`Live market silver (999): ₹${liveG}/g`, `लाइव बाज़ार चाँदी (999): ₹${liveG}/g`)}</p>
       )}
@@ -512,130 +572,6 @@ function LineEditor({
   );
 }
 
-/* product name: pick from the type's list, or type a new one and add it to the list */
-function ProductPicker({
-  type,
-  value,
-  extra,
-  onChange,
-  onAdded,
-}: {
-  type: BillType;
-  value: string;
-  extra: string[];
-  onChange: (v: string) => void;
-  onAdded: (type: BillType, name: string) => void;
-}) {
-  const t = useT();
-  const lang = useLang();
-  const [open, setOpen] = useState(false);
-  const [adding, startAdd] = useTransition();
-  const box = useRef<HTMLDivElement>(null);
-  const options = useMemo(() => productOptions(type, extra, lang), [type, extra, lang]);
-  const selected = options.find((o) => o.name === value);
-  const q = value.trim().toLowerCase();
-  const shown = !q || selected ? options : options.filter((o) => o.label.toLowerCase().includes(q) || o.name.toLowerCase().includes(q));
-  const exact = options.find((o) => o.name.toLowerCase() === q || o.label.toLowerCase() === q);
-  const typeName = BILL_TYPES.find((b) => b.id === type)![lang];
+type StockShort = { none: boolean; left: number; need: number; weighed: boolean };
 
-  function pick(name: string) {
-    onChange(name);
-    setOpen(false);
-  }
-
-  function addNew() {
-    const name = value.trim();
-    if (!name) return;
-    startAdd(async () => {
-      const res = await addProduct({ type, name });
-      if (!res.ok) return void toast.error(res.error);
-      onAdded(type, res.data!.name);
-      pick(res.data!.name);
-      toast.success(t(`“${res.data!.name}” added to ${typeName}`, `“${res.data!.name}” ${typeName} में जोड़ा`));
-    });
-  }
-
-  return (
-    <div
-      ref={box}
-      className="relative"
-      onBlur={(e) => {
-        if (!box.current?.contains(e.relatedTarget as Node)) setOpen(false);
-      }}
-    >
-      <Field label={t("Product", "प्रोडक्ट")}>
-        <div className="relative">
-          <Input
-            value={selected ? selected.label : value}
-            onChange={(e) => {
-              onChange(e.target.value);
-              setOpen(true);
-            }}
-            onFocus={() => setOpen(true)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                if (exact) pick(exact.name);
-                else if (shown.length === 1) pick(shown[0].name);
-                else if (value.trim()) addNew();
-              }
-              if (e.key === "Escape") setOpen(false);
-            }}
-            placeholder={t(`Choose or type a ${typeName} product`, `${typeName} का प्रोडक्ट चुनें या लिखें`)}
-            className="pr-10"
-            autoComplete="off"
-          />
-          {value && (
-            <button
-              type="button"
-              aria-label={t("Clear", "साफ़")}
-              onClick={() => {
-                onChange("");
-                setOpen(true);
-              }}
-              className="absolute inset-y-0 right-2 my-auto flex size-8 items-center justify-center rounded-lg text-muted hover:bg-ink/5"
-            >
-              <X className="size-4" />
-            </button>
-          )}
-        </div>
-      </Field>
-      {open && (
-        <div className="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-auto rounded-2xl border border-line bg-surface p-1.5 shadow-[var(--shadow-lift)]">
-          {shown.map((o) => (
-            <button
-              key={o.name}
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => pick(o.name)}
-              className={cn(
-                "flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-[15px] hover:bg-surface-2",
-                o.name === value && "bg-brand-50 text-brand",
-              )}
-            >
-              {o.label}
-              {o.name === value && <Check className="size-4" />}
-            </button>
-          ))}
-          {value.trim() && !exact && (
-            <button
-              type="button"
-              disabled={adding}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={addNew}
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[15px] font-medium text-brand hover:bg-brand-50"
-            >
-              <Plus className="size-4" />
-              {adding ? t("Adding…", "जोड़ रहा…") : t(`Add “${value.trim()}” to ${typeName}`, `“${value.trim()}” ${typeName} में जोड़ें`)}
-            </button>
-          )}
-          {!shown.length && !value.trim() && (
-            <p className="px-3 py-3 text-[14px] text-muted">
-              {t(`No ${typeName} products yet — type a name to add one.`, `${typeName} में अभी कोई प्रोडक्ट नहीं — नाम लिखकर जोड़ें।`)}
-            </p>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
+const typeName = (id: string, lang: "en" | "hi") => BILL_TYPES.find((b) => b.id === id)?.[lang] ?? id;

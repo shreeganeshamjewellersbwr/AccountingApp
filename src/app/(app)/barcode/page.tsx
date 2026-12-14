@@ -8,6 +8,7 @@ import { items } from "@/db/schema";
 import { requireUser } from "@/server/auth";
 import { asLang, makeT } from "@/lib/i18n";
 import { loadSettings } from "@/server/settings";
+import { labelColumns } from "@/server/items";
 import { LabelStudio } from "./label-studio";
 import { BARCODE_NAV } from "./nav";
 
@@ -27,15 +28,7 @@ export default async function BarcodePage({ searchParams }: PageProps<"/barcode"
     loadSettings(db),
     db
       .select({
-        id: items.id,
-        tag: items.tag,
-        category: items.category,
-        name: items.name,
-        grossWt: items.grossWt,
-        netWt: items.netWt,
-        purity: items.purity,
-        pcs: items.pcs,
-        fixedSalePrice: items.fixedSalePrice,
+        ...labelColumns(user.isOwner),
         labelPrintedAt: items.labelPrintedAt,
       })
       .from(items)
@@ -59,6 +52,7 @@ export default async function BarcodePage({ searchParams }: PageProps<"/barcode"
         shopName={settings.shopName}
         printLang={asLang(settings.printLang)}
         defaultTemplate={template}
+        isOwner={user.isOwner}
       />
     </>
   );

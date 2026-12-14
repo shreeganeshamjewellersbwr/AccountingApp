@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { inArray } from "drizzle-orm";
 import type { CodeType, LabelTemplate } from "@/components/labels";
+import { OWNER_LABEL_FIELDS, parseLabelFields } from "@/lib/label-fields";
 import { getDb } from "@/db";
 import { items } from "@/db/schema";
 import { LangProvider } from "@/components/lang";
 import { asLang } from "@/lib/i18n";
 import { requireUser } from "@/server/auth";
 import { loadSettings } from "@/server/settings";
+import { labelColumns } from "@/server/items";
 import { PrintLabels } from "./print-labels";
 
 export const metadata: Metadata = { title: "Print labels" };
@@ -22,23 +24,15 @@ async function LabelsData({ searchParams }: { searchParams: PageProps<"/print/la
     .slice(0, 1000);
   const template = (["tag", "label50", "a4"].includes(String(sp.tpl)) ? sp.tpl : "tag") as LabelTemplate;
   const code = (sp.code === "qr" ? "qr" : "barcode") as CodeType;
+  // purchase details print only for the owner
+  const fields = parseLabelFields(sp.f).filter((f) => user.isOwner || !OWNER_LABEL_FIELDS.has(f));
 
   const db = await getDb();
   const [settings, rows] = await Promise.all([
     loadSettings(db),
     ids.length
       ? db
-          .select({
-            id: items.id,
-            tag: items.tag,
-            category: items.category,
-            name: items.name,
-            grossWt: items.grossWt,
-            netWt: items.netWt,
-            purity: items.purity,
-            pcs: items.pcs,
-            fixedSalePrice: items.fixedSalePrice,
-          })
+          .select(labelColumns(user.isOwner))
           .from(items)
           .where(inArray(items.id, ids))
       : Promise.resolve([]),
@@ -53,7 +47,7 @@ async function LabelsData({ searchParams }: { searchParams: PageProps<"/print/la
         items={rows}
         template={template}
         code={code}
-        showPrice={sp.price === "1"}
+        fields={fields}
         shopName={settings.shopName}
         printLang={asLang(settings.printLang)}
       />

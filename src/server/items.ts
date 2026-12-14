@@ -22,13 +22,16 @@ export type ItemFilter = {
   q?: string;
   status?: "stock" | "sold" | "all";
   category?: string;
+  /** bill type */
+  type?: string;
   limit?: number;
 };
 
 function whereFor(f: ItemFilter): SQL | undefined {
   const conds: SQL[] = [];
   if (f.status && f.status !== "all") conds.push(eq(items.status, f.status));
-  if (f.category) conds.push(eq(items.category, f.category));
+  if (f.category) conds.push(sql`lower(${items.category}) = lower(${f.category})`);
+  if (f.type) conds.push(eq(items.type, f.type));
   const q = f.q?.trim();
   if (q) {
     const like = `%${q.replace(/[%_\\]/g, (m) => "\\" + m)}%`;
@@ -51,6 +54,7 @@ export type ListItem = Pick<
   Item,
   | "id"
   | "tag"
+  | "type"
   | "category"
   | "name"
   | "pcs"
@@ -63,6 +67,8 @@ export type ListItem = Pick<
   | "fixedSalePrice"
   | "thumbUrl"
   | "status"
+  | "soldWt"
+  | "soldPcs"
   | "billNo"
   | "supplier"
   | "createdAt"
@@ -76,6 +82,7 @@ export async function listItems(f: ItemFilter) {
     .select({
       id: items.id,
       tag: items.tag,
+      type: items.type,
       category: items.category,
       name: items.name,
       pcs: items.pcs,
@@ -88,6 +95,8 @@ export async function listItems(f: ItemFilter) {
       fixedSalePrice: items.fixedSalePrice,
       thumbUrl: items.thumbUrl,
       status: items.status,
+      soldWt: items.soldWt,
+      soldPcs: items.soldPcs,
       billNo: items.billNo,
       supplier: items.supplier,
       createdAt: items.createdAt,
@@ -103,18 +112,21 @@ export async function listItems(f: ItemFilter) {
 export async function itemTotals(f: ItemFilter, rateKg: number, basis: PricingBasis) {
   const user = await requireUser();
   const db = await getDb();
-  const w = basis === "net" ? sql`${items.netWt}` : sql`${items.fineWt}`;
+  // share of each entry still in stock (1 when nothing sold yet)
+  const left = sql`(case when ${items.netWt} > 0 then greatest(${items.netWt} - ${items.soldWt}, 0) / ${items.netWt}
+    when ${items.pcs} > 0 then greatest(${items.pcs} - ${items.soldPcs}, 0)::numeric / ${items.pcs} else 0 end)`;
+  const w = basis === "net" ? sql`${items.netWt} * ${left}` : sql`${items.fineWt} * ${left}`;
   const [t] = await db
     .select({
       count: sql<number>`count(*)::int`,
-      pcs: sql<number>`coalesce(sum(${items.pcs}),0)::int`,
-      net: sql<number>`coalesce(sum(${items.netWt}),0)::float8`,
-      fine: sql<number>`coalesce(sum(${items.fineWt}),0)::float8`,
-      value: sql<number>`coalesce(sum(case when coalesce(${items.fixedSalePrice},0) > 0 then round(${items.fixedSalePrice})
+      pcs: sql<number>`coalesce(sum(greatest(${items.pcs} - ${items.soldPcs}, 0)),0)::int`,
+      net: sql<number>`coalesce(sum(greatest(${items.netWt} - ${items.soldWt}, 0)),0)::float8`,
+      fine: sql<number>`coalesce(sum(${items.fineWt} * ${left}),0)::float8`,
+      value: sql<number>`coalesce(sum(case when coalesce(${items.fixedSalePrice},0) > 0 then round(${items.fixedSalePrice} * ${left})
         else round(${w} * ${rateKg}::numeric / 1000)
-           + round(case when ${items.labourType} = 'fixed' then ${items.labour} else ${items.netWt} * ${items.labour} end)
-           + round(${items.stoneCharge}) end),0)::float8`,
-      cost: sql<number>`coalesce(sum(${items.purchasePrice}),0)::float8`,
+           + round((case when ${items.labourType} = 'fixed' then ${items.labour} else ${items.netWt} * ${items.labour} end) * ${left})
+           + round(${items.stoneCharge} * ${left}) end),0)::float8`,
+      cost: sql<number>`coalesce(sum(${items.purchasePrice} * ${left}),0)::float8`,
       missingCost: sql<number>`count(*) filter (where ${items.purchasePrice} is null)::int`,
     })
     .from(items)
@@ -176,4 +188,25 @@ export async function categoryCounts() {
     .where(eq(items.status, "stock"))
     .groupBy(items.category)
     .orderBy(desc(sql`count(*)`));
+}
+
+/** columns a printed label can use; purchase rate and labour only for the owner */
+export function labelColumns(isOwner: boolean) {
+  return {
+    id: items.id,
+    tag: items.tag,
+    type: items.type,
+    category: items.category,
+    name: items.name,
+    grossWt: items.grossWt,
+    netWt: items.netWt,
+    purity: items.purity,
+    pcs: items.pcs,
+    labourType: items.labourType,
+    labour: items.labour,
+    fixedSalePrice: items.fixedSalePrice,
+    supplier: items.supplier,
+    purchaseRateKg: isOwner ? items.purchaseRateKg : sql<number | null>`null`.mapWith(Number),
+    purchaseLabourG: isOwner ? items.purchaseLabourG : sql<number | null>`null`.mapWith(Number),
+  };
 }

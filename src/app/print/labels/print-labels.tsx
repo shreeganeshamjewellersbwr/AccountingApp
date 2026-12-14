@@ -6,6 +6,7 @@ import { ArrowLeft, CheckCheck, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { markLabelsPrinted } from "@/app/actions/labels";
 import { Label, TEMPLATES, type CodeType, type LabelItem, type LabelTemplate } from "@/components/labels";
+import type { LabelField } from "@/lib/label-fields";
 import { useLang, useT } from "@/components/lang";
 import { Button } from "@/components/ui";
 import type { Lang } from "@/lib/i18n";
@@ -14,14 +15,14 @@ export function PrintLabels({
   items,
   template,
   code,
-  showPrice,
+  fields,
   shopName,
   printLang,
 }: {
   items: LabelItem[];
   template: LabelTemplate;
   code: CodeType;
-  showPrice: boolean;
+  fields: LabelField[];
   shopName: string;
   printLang: Lang;
 }) {
@@ -94,7 +95,7 @@ export function PrintLabels({
       >
         {items.map((it) => (
           <div key={it.id} className={template === "a4" ? "" : "shadow-[0_4px_14px_-6px_rgb(0_0_0/0.35)] ring-1 ring-black/10 print:shadow-none print:ring-0"}>
-            <Label lang={printLang} item={it} template={template} code={code} shopName={shopName} showPrice={showPrice} />
+            <Label lang={printLang} item={it} template={template} code={code} shopName={shopName} fields={fields} />
           </div>
         ))}
       </div>

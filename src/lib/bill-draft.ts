@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import type { BillType } from "./billing";
+import { isBillType, type BillType } from "./billing";
 
 /**
  * The bill being typed at the counter. Kept in localStorage so it survives a
@@ -109,32 +109,41 @@ export function addLineToDraft(line: DraftLine): boolean {
 
 const r3 = (n: number) => String(Math.round(n * 1000) / 1000);
 
-/** a stock item as a bill line: weight per piece and labour (per gram on 92.5); the rate is filled by the caller */
+/**
+ * A scanned stock entry as a bill line: its type, item and labour (per gram on 92.5).
+ * One piece of what is left, at the average weight per piece; the counter can change it.
+ * The rate is filled by the caller.
+ */
 export function draftLineFromItem(it: {
   id: number;
   tag: string;
+  type?: string;
   category: string;
   name: string;
   pcs: number;
   netWt: number;
+  soldWt?: number;
+  soldPcs?: number;
   purity: number;
   labourType: string;
   labour: number;
 }): DraftLine {
-  const pcs = Math.max(1, it.pcs || 1);
-  const type: BillType = Number(it.purity) === 92.5 ? "925" : "jhewar";
+  const type: BillType = isBillType(it.type) ? it.type : Number(it.purity) === 92.5 ? "925" : "jhewar";
+  const pcsLeft = Math.max(1, it.pcs - (it.soldPcs ?? 0));
+  const wtLeft = Math.max(0, it.netWt - (it.soldWt ?? 0));
+  const perPc = wtLeft / pcsLeft;
   // 92.5 bills take labour per gram; other types per piece
   const labour =
     type === "925"
       ? it.labourType === "fixed"
         ? it.netWt > 0 ? Math.round((it.labour / it.netWt) * 100) / 100 : 0
         : it.labour
-      : Math.round(it.labourType === "fixed" ? it.labour / pcs : (it.labour * it.netWt) / pcs);
+      : Math.round(it.labourType === "fixed" ? it.labour / Math.max(1, it.pcs) : it.labour * perPc);
   return {
     ...blankLine(type),
     product: it.category || it.name,
-    qty: String(pcs),
-    weight: r3(it.netWt / pcs),
+    qty: "1",
+    weight: perPc > 0 ? r3(perPc) : "",
     labour: labour ? String(labour) : "",
     itemId: it.id,
     tag: it.tag,

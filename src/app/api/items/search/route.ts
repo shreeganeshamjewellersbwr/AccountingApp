@@ -17,9 +17,12 @@ export async function GET(req: Request) {
   const cols = {
     id: items.id,
     tag: items.tag,
+    type: items.type,
     category: items.category,
     name: items.name,
     pcs: items.pcs,
+    soldWt: items.soldWt,
+    soldPcs: items.soldPcs,
     grossWt: items.grossWt,
     netWt: items.netWt,
     purity: items.purity,

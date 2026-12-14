@@ -1,15 +1,16 @@
 "use server";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { billLines, bills, items, settings } from "@/db/schema";
+import { billLines, bills, items, settings, stockMoves } from "@/db/schema";
 import { BILL_TYPE_IDS, billTotals, lineCalc, rupee } from "@/lib/billing";
 import { cleanMobile, customerKey } from "@/lib/format";
 import { makeT, type T } from "@/lib/i18n";
 import { errorMessage, type ActionResult } from "@/lib/result";
 import { todayIST } from "@/lib/dates";
+import { isSoldOut, lineNeed, planTakes } from "@/lib/stock";
 import { requireOwner, requireUser } from "@/server/auth";
 import { getT } from "@/server/i18n";
 
@@ -71,12 +72,12 @@ export async function createBill(raw: BillInputType): Promise<ActionResult<{ id:
     const db = await getDb();
     const result = await db.transaction(async (tx) => {
       const [seq] = await tx.select().from(settings).where(eq(settings.id, 1)).for("update");
-      const stock = itemIds.length ? await tx.select().from(items).where(inArray(items.id, itemIds)).for("update") : [];
-      const byId = new Map(stock.map((r) => [r.id, r]));
+      const scanned = itemIds.length ? await tx.select().from(items).where(inArray(items.id, itemIds)).for("update") : [];
+      const byId = new Map(scanned.map((r) => [r.id, r]));
       for (const id of itemIds) {
         const it = byId.get(id);
         if (!it) throw new Error(tt("A stock item on this bill no longer exists.", "बिल का एक स्टॉक आइटम अब नहीं मिला।"));
-        if (it.status !== "stock") throw new Error(tt(`${it.tag} is already sold (bill #${it.billNo}).`, `${it.tag} पहले ही बिक चुका है (बिल #${it.billNo})।`));
+        if (it.status !== "stock" || isSoldOut(it)) throw new Error(tt(`${it.tag} is already sold out (bill #${it.billNo}).`, `${it.tag} पहले ही पूरा बिक चुका है (बिल #${it.billNo})।`));
       }
 
       const billNo = seq.billSeq;
@@ -102,14 +103,42 @@ export async function createBill(raw: BillInputType): Promise<ActionResult<{ id:
         .returning({ id: bills.id });
 
       await tx.update(settings).set({ billSeq: billNo + 1 }).where(eq(settings.id, 1));
-      await tx.insert(billLines).values(
-        v.lines.map((l) => {
-          const c = lineCalc(l);
-          const it = l.itemId != null ? byId.get(l.itemId) : undefined;
-          return {
+      // each line takes its weight out of stock: the scanned entry first, then the oldest entries of that type + item
+      const now = new Date();
+      for (const l of v.lines) {
+        const c = lineCalc(l);
+        // read again: an earlier line may already have taken from it
+        const [tagged] = l.itemId != null ? await tx.select().from(items).where(eq(items.id, l.itemId)) : [];
+        const others = await tx
+          .select()
+          .from(items)
+          .where(
+            and(
+              eq(items.status, "stock"),
+              eq(items.type, tagged?.type ?? l.type),
+              sql`lower(${items.category}) = lower(${tagged?.category ?? l.product})`,
+              ...(tagged ? [sql`${items.id} <> ${tagged.id}`] : []),
+            ),
+          )
+          .orderBy(asc(items.id))
+          .for("update");
+        const entries = tagged ? [tagged, ...others] : others;
+        const { takes } = planTakes(entries, lineNeed(l.qty, l.weight));
+        const entryById = new Map(entries.map((e) => [e.id, e]));
+        // purchase cost of what was taken, in proportion to weight (or pieces)
+        let cost: number | null = null;
+        for (const tk of takes) {
+          const e = entryById.get(tk.id)!;
+          if (e.purchasePrice == null) continue;
+          const share = Number(e.netWt) > 0 ? tk.wt / Number(e.netWt) : e.pcs > 0 ? tk.pcs / e.pcs : 0;
+          cost = (cost ?? 0) + Number(e.purchasePrice) * share;
+        }
+        const [line] = await tx
+          .insert(billLines)
+          .values({
             billId: bill.id,
-            itemId: it?.id ?? null,
-            tag: it?.tag ?? "",
+            itemId: tagged?.id ?? null,
+            tag: tagged?.tag ?? "",
             type: l.type,
             product: l.product,
             qty: l.qty,
@@ -119,15 +148,27 @@ export async function createBill(raw: BillInputType): Promise<ActionResult<{ id:
             discount: c.discount,
             gross: c.gross,
             amount: c.amount,
-            cost: it?.purchasePrice ?? null,
-          };
-        }),
-      );
-      if (itemIds.length) {
-        await tx
-          .update(items)
-          .set({ status: "sold", billId: bill.id, billNo, soldAt: new Date(), updatedAt: new Date() })
-          .where(inArray(items.id, itemIds));
+            cost: cost != null ? Math.round(cost * 100) / 100 : null,
+          })
+          .returning({ id: billLines.id });
+        for (const tk of takes) {
+          const e = entryById.get(tk.id)!;
+          const next = { ...e, soldWt: Number(e.soldWt) + tk.wt, soldPcs: e.soldPcs + tk.pcs };
+          const out = isSoldOut(next);
+          await tx
+            .update(items)
+            .set({
+              soldWt: sql`${items.soldWt} + ${tk.wt}`,
+              soldPcs: sql`${items.soldPcs} + ${tk.pcs}`,
+              ...(out ? { status: "sold", billId: bill.id, billNo, soldAt: now } : {}),
+              updatedAt: now,
+            })
+            .where(eq(items.id, tk.id));
+          e.soldWt = next.soldWt;
+          e.soldPcs = next.soldPcs;
+          if (out) e.status = "sold";
+          await tx.insert(stockMoves).values({ itemId: tk.id, billId: bill.id, billLineId: line.id, wt: tk.wt, pcs: tk.pcs });
+        }
       }
       return { id: bill.id, billNo };
     });
@@ -150,10 +191,31 @@ export async function cancelBill(id: number): Promise<ActionResult> {
       if (!bill) throw new Error(tt("Bill not found.", "बिल नहीं मिला।"));
       if (bill.cancelled) throw new Error(tt("This bill is already cancelled.", "यह बिल पहले ही रद्द है।"));
       await tx.update(bills).set({ cancelled: true, cancelledAt: new Date() }).where(eq(bills.id, id));
-      await tx
-        .update(items)
-        .set({ status: "stock", billId: null, billNo: null, soldAt: null, updatedAt: new Date() })
-        .where(and(eq(items.billId, id), eq(items.status, "sold")));
+      // put back what this bill took out of stock
+      const moves = await tx.select().from(stockMoves).where(eq(stockMoves.billId, id));
+      const now = new Date();
+      for (const m of moves) {
+        await tx
+          .update(items)
+          .set({
+            soldWt: sql`greatest(${items.soldWt} - ${m.wt}, 0)`,
+            soldPcs: sql`greatest(${items.soldPcs} - ${m.pcs}, 0)`,
+            status: "stock",
+            billId: sql`case when ${items.billId} = ${id} then null else ${items.billId} end`,
+            billNo: sql`case when ${items.billId} = ${id} then null else ${items.billNo} end`,
+            soldAt: sql`case when ${items.billId} = ${id} then null else ${items.soldAt} end`,
+            updatedAt: now,
+          })
+          .where(eq(items.id, m.itemId));
+      }
+      await tx.delete(stockMoves).where(eq(stockMoves.billId, id));
+      // bills from before stock-by-weight: their items were marked sold whole
+      if (!moves.length) {
+        await tx
+          .update(items)
+          .set({ status: "stock", soldWt: 0, soldPcs: 0, billId: null, billNo: null, soldAt: null, updatedAt: now })
+          .where(and(eq(items.billId, id), eq(items.status, "sold")));
+      }
     });
     revalidatePath("/", "layout");
     return { ok: true };

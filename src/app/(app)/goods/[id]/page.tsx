@@ -6,7 +6,9 @@ import { Badge, Card, CardHeader, Divider, Row } from "@/components/ui";
 import { salePrice } from "@/lib/calc";
 import { fmtDate, fmtDateTime, grams, pct, rs } from "@/lib/format";
 import { requireUser } from "@/server/auth";
-import { catLabel } from "@/lib/categories";
+import { billTypeLabel } from "@/lib/billing";
+import { productLabel } from "@/lib/products";
+import { leftPcs, leftWt } from "@/lib/stock";
 import { makeT } from "@/lib/i18n";
 import { getItem } from "@/server/items";
 import { basisOf, loadRate, loadSettings } from "@/server/settings";
@@ -20,7 +22,8 @@ export default async function ItemPage({ params }: PageProps<"/goods/[id]">) {
   const t = makeT(user.lang);
   const item = await getItem(Number(id));
   if (!item) notFound();
-  const category = catLabel(item.category, user.lang);
+  const category = productLabel(item.category, user.lang);
+  const left = leftWt(item);
   const [settings, rate] = await Promise.all([loadSettings(), loadRate()]);
   const basis = basisOf(settings);
   const price = salePrice(item, rate.rateKg, basis);
@@ -29,7 +32,7 @@ export default async function ItemPage({ params }: PageProps<"/goods/[id]">) {
   return (
     <>
       <Link href="/goods" className="mb-3 inline-flex items-center gap-1.5 text-[13.5px] text-muted hover:text-ink">
-        <ArrowLeft className="size-4" /> {t("Goods", "माल")}
+        <ArrowLeft className="size-4" /> {t("Stock", "स्टॉक")}
       </Link>
 
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3 animate-fade-up">
@@ -38,7 +41,15 @@ export default async function ItemPage({ params }: PageProps<"/goods/[id]">) {
             <Badge tone="gold" className="num">
               {item.tag}
             </Badge>
-            {item.status === "sold" ? <Badge tone="danger">{t("Sold", "बिका")}</Badge> : <Badge tone="success">{t("In stock", "स्टॉक में")}</Badge>}
+            <Badge tone="silver">{billTypeLabel(item.type, user.lang)}</Badge>
+            {item.status === "sold" ? (
+              <Badge tone="danger">{t("Sold out", "पूरा बिका")}</Badge>
+            ) : (
+              <Badge tone="success">
+                {t("In stock", "स्टॉक में")}
+                {item.soldWt > 0 || item.soldPcs > 0 ? ` · ${item.netWt > 0 ? grams(left) : `${leftPcs(item)} ${t("pcs", "पीस")}`} ${t("left", "बचा")}` : ""}
+              </Badge>
+            )}
             {item.pcs > 1 && (
               <Badge tone="silver">
                 {item.pcs} {t("pcs", "पीस")}
@@ -116,6 +127,12 @@ export default async function ItemPage({ params }: PageProps<"/goods/[id]">) {
                 <Row label={t("Gross weight", "ग्रॉस वज़न")} value={grams(item.grossWt)} />
                 <Row label={t("Less: stones/thread", "कम: नग/धागा")} value={grams(item.lessWt)} />
                 <Row label={t("Net weight", "नेट वज़न")} value={grams(item.netWt)} strong />
+                {(item.soldWt > 0 || item.soldPcs > 0) && (
+                  <>
+                    <Row label={t("Sold so far", "अब तक बिका")} value={`${grams(item.soldWt)} · ${item.soldPcs} ${t("pcs", "पीस")}`} />
+                    <Row label={t("Left", "बचा")} value={`${grams(left)} · ${leftPcs(item)} ${t("pcs", "पीस")}`} strong />
+                  </>
+                )}
                 <Row label={t("Purity", "टंच")} value={pct(item.purity)} />
                 <Row label={t("Fine", "फाइन")} value={grams(item.fineWt)} strong />
               </div>

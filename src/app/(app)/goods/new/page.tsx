@@ -4,28 +4,30 @@ import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/ui";
 import { requireUser } from "@/server/auth";
 import { makeT } from "@/lib/i18n";
-import { formatTag, getItem, recentCategories, supplierNames } from "@/server/items";
+import { formatTag, getItem, supplierNames } from "@/server/items";
+import { shopProducts } from "@/server/products";
 import { basisOf, loadRate, loadSettings } from "@/server/settings";
 import { ItemForm, type ItemFormInitial } from "../item-form";
 
-export const metadata: Metadata = { title: "New item" };
+export const metadata: Metadata = { title: "Add stock" };
 
 export default async function NewItemPage({ searchParams }: PageProps<"/goods/new">) {
   const sp = await searchParams;
   const user = await requireUser();
   const t = makeT(user.lang);
   const copyId = Number(sp.copy);
-  const [settings, rate, suppliers, recent, source] = await Promise.all([
+  const [settings, rate, suppliers, extra, source] = await Promise.all([
     loadSettings(),
     loadRate(),
     supplierNames(),
-    recentCategories(),
+    shopProducts(),
     copyId ? getItem(copyId) : Promise.resolve(null),
   ]);
 
-  // "copy": everything except photo and tag
+  // "copy": everything except photo and tag; ?type=&item= comes from the bill's "add stock" link
   const initial: ItemFormInitial = source
     ? {
+        type: source.type,
         category: source.category,
         name: source.name,
         pcs: source.pcs,
@@ -44,19 +46,23 @@ export default async function NewItemPage({ searchParams }: PageProps<"/goods/ne
         fixedSalePrice: source.fixedSalePrice,
         note: source.note,
       }
-    : {};
+    : {
+        type: typeof sp.type === "string" ? sp.type : undefined,
+        category: typeof sp.item === "string" ? sp.item.slice(0, 80) : undefined,
+        ...(sp.type === "925" ? { purity: 92.5 } : {}),
+      };
 
   return (
     <>
       <Link href="/goods" className="mb-3 inline-flex items-center gap-1.5 text-[13.5px] text-muted hover:text-ink">
-        <ArrowLeft className="size-4" /> {t("Goods", "माल")}
+        <ArrowLeft className="size-4" /> {t("Stock", "स्टॉक")}
       </Link>
       <PageHeader
-        title={source ? t("Copy item", "आइटम कॉपी करें") : t("New item", "नया आइटम")}
+        title={source ? t("Copy stock entry", "स्टॉक एंट्री कॉपी करें") : t("Add stock", "स्टॉक जोड़ें")}
         subtitle={
           source
             ? t(`Filled from ${source.tag} — change the photo and weight`, `${source.tag} से भरा गया — फ़ोटो और वज़न बदलें`)
-            : t("Photo → category → weight, purity → labour → purchase", "फ़ोटो → श्रेणी → वज़न, टंच → मज़दूरी → खरीद")
+            : t("Type → item → weight → labour → purchased from. Each entry gets a tag to print.", "प्रकार → आइटम → वज़न → मज़दूरी → कहाँ से खरीदा। हर एंट्री को एक टैग मिलेगा।")
         }
       />
       <ItemForm
@@ -68,8 +74,7 @@ export default async function NewItemPage({ searchParams }: PageProps<"/goods/ne
         rateKg={rate.rateKg}
         today={rate.today}
         suppliers={suppliers}
-        recentCategories={recent}
-        extraCategories={settings.extraCategories}
+        extraProducts={extra}
         isOwner={user.isOwner}
       />
     </>

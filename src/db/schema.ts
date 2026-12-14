@@ -96,6 +96,9 @@ export const items = pgTable(
   {
     id: serial("id").primaryKey(),
     tag: text("tag").notNull().unique(),
+    /** bill type this stock belongs to: 925 | gifting | jhewar | mrp | gold */
+    type: text("type").notNull().default("925"),
+    /** the item (product) name, as in that type's product list */
     category: text("category").notNull(),
     name: text("name").notNull().default(""),
     pcs: integer("pcs").notNull().default(1),
@@ -119,7 +122,10 @@ export const items = pgTable(
     note: text("note").notNull().default(""),
     photoUrl: text("photo_url"),
     thumbUrl: text("thumb_url"),
-    status: text("status").notNull().default("stock"), // stock | sold
+    /** sold so far from this stock entry (bills deduct from it) */
+    soldWt: wt("sold_wt").notNull().default(0),
+    soldPcs: integer("sold_pcs").notNull().default(0),
+    status: text("status").notNull().default("stock"), // stock | sold (nothing left)
     billId: integer("bill_id"),
     billNo: integer("bill_no"),
     soldAt: timestamp("sold_at", { withTimezone: true }),
@@ -131,6 +137,7 @@ export const items = pgTable(
   (t) => [
     index("items_status_idx").on(t.status),
     index("items_category_idx").on(t.category),
+    index("items_type_category_idx").on(t.type, t.category),
     index("items_supplier_idx").on(t.supplier),
   ],
 );
@@ -196,6 +203,25 @@ export const billLines = pgTable(
   (t) => [index("bill_lines_bill_idx").on(t.billId), index("bill_lines_type_idx").on(t.type)],
 );
 
+/* stock taken by a bill line: one row per stock entry it came from (put back when the bill is cancelled) */
+export const stockMoves = pgTable(
+  "stock_moves",
+  {
+    id: serial("id").primaryKey(),
+    itemId: integer("item_id")
+      .notNull()
+      .references(() => items.id, { onDelete: "cascade" }),
+    billId: integer("bill_id")
+      .notNull()
+      .references(() => bills.id, { onDelete: "cascade" }),
+    billLineId: integer("bill_line_id").references(() => billLines.id, { onDelete: "cascade" }),
+    wt: wt("wt").notNull().default(0),
+    pcs: integer("pcs").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("stock_moves_item_idx").on(t.itemId), index("stock_moves_bill_idx").on(t.billId)],
+);
+
 /* the shop's own products for each bill type (presets live in src/lib/products.ts) */
 export const products = pgTable(
   "products",
@@ -235,6 +261,7 @@ export const photos = pgTable("photos", {
 });
 
 export type Item = typeof items.$inferSelect;
+export type StockMove = typeof stockMoves.$inferSelect;
 export type Bill = typeof bills.$inferSelect;
 export type BillLine = typeof billLines.$inferSelect;
 export type Payment = typeof payments.$inferSelect;

@@ -1,22 +1,23 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, ImagePlus, LayoutGrid, LoaderCircle, RotateCcw, Trash } from "lucide-react";
+import { Camera, ImagePlus, LoaderCircle, RotateCcw, Trash } from "lucide-react";
 import { toast } from "sonner";
 import { saveItem, uploadItemPhoto, type ItemInputType } from "@/app/actions/items";
 import { Chip, Segmented } from "@/components/client-ui";
+import { ProductPicker } from "@/components/product-picker";
 import { useLang, useT } from "@/components/lang";
 import { AffixInput, Button, Card, Divider, Field, Input, Row, Textarea, cn } from "@/components/ui";
 import { PURITY_PRESETS, num, purchasePrice, salePrice, weights, type PricingBasis } from "@/lib/calc";
-import { PRESET_CATEGORIES, catLabel } from "@/lib/categories";
+import { BILL_TYPES, type BillType } from "@/lib/billing";
 import { grams, rs } from "@/lib/format";
 import { compressPhoto } from "@/lib/image-client";
-import { CategoryDialog } from "./category-dialog";
 
 export type ItemFormInitial = Partial<{
   id: number;
   tag: string;
+  type: string;
   category: string;
   name: string;
   pcs: number;
@@ -49,8 +50,8 @@ type Props = {
   rateKg: number;
   today: string;
   suppliers: string[];
-  recentCategories: string[];
-  extraCategories: string[];
+  /** the shop's own products for each type */
+  extraProducts: Record<BillType, string[]>;
   isOwner: boolean;
 };
 
@@ -64,9 +65,9 @@ export function ItemForm(p: Props) {
   const i = p.initial;
   const [pending, start] = useTransition();
   const [uploading, setUploading] = useState(false);
-  const [catOpen, setCatOpen] = useState(false);
-
+  const [type, setType] = useState<BillType>(BILL_TYPES.some((b) => b.id === i.type) ? (i.type as BillType) : "925");
   const [category, setCategory] = useState(i.category ?? "");
+  const [extra, setExtra] = useState(p.extraProducts);
   const [name, setName] = useState(i.name ?? "");
   const [tag, setTag] = useState(p.mode === "edit" ? (i.tag ?? "") : "");
   const [suggestedTag, setSuggestedTag] = useState(p.nextTag);
@@ -116,12 +117,13 @@ export function ItemForm(p: Props) {
   const cost = pPriceManual ? (num(pPrice) > 0 ? num(pPrice) : null) : autoCost;
   const profit = cost != null ? sale.total - cost : null;
 
-  const quickCats = useMemo(() => {
-    const list = [...p.recentCategories, ...PRESET_CATEGORIES.slice(0, 12)];
-    const uniq = Array.from(new Set(list));
-    if (category && !uniq.includes(category)) uniq.unshift(category);
-    return uniq.slice(0, 12);
-  }, [p.recentCategories, category]);
+  function pickType(next: BillType) {
+    if (next === type) return;
+    setType(next);
+    setCategory("");
+    // 92.5 stock is 92.5 % pure
+    if (next === "925") setPurity("92.5");
+  }
 
   async function onPhoto(file: File | undefined) {
     if (!file) return;
@@ -149,6 +151,7 @@ export function ItemForm(p: Props) {
       id: p.mode === "edit" ? i.id : undefined,
       tag: tag.trim(),
       tagAuto: p.mode === "new" && !tag.trim(),
+      type,
       category,
       name,
       pcs: Math.max(1, Math.round(num(pcs)) || 1),
@@ -174,9 +177,11 @@ export function ItemForm(p: Props) {
   }
 
   function validate(): string | null {
-    if (!category) return t("Choose what the item is (category).", "आइटम क्या है — श्रेणी चुनें।");
-    if (num(gross) <= 0) return t("Enter the gross weight.", "ग्रॉस वज़न डालें।");
-    if (net <= 0) return t("Net weight must be more than 0.", "नेट वज़न 0 से ज़्यादा होना चाहिए।");
+    if (!category.trim()) return t("Choose the item.", "आइटम चुनें।");
+    // MRP goods may be counted by pieces only
+    const byPieces = type === "mrp" && num(gross) === 0;
+    if (!byPieces && num(gross) <= 0) return t("Enter the gross weight.", "ग्रॉस वज़न डालें।");
+    if (!byPieces && net <= 0) return t("Net weight must be more than 0.", "नेट वज़न 0 से ज़्यादा होना चाहिए।");
     if (num(purity) <= 0 || num(purity) > 100) return t("Enter a valid purity %.", "टंच % सही डालें।");
     return null;
   }
@@ -192,7 +197,7 @@ export function ItemForm(p: Props) {
         toast.success(`${t("Saved", "सेव हुआ")} · ${savedTag}`, {
           action: { label: t("View", "देखें"), onClick: () => router.push(`/goods/${id}`) },
         });
-        // keep category, supplier, date, rates, purity and labour for the next piece of the lot
+        // keep type, item, supplier, date, rates, purity and labour for the next entry
         setName("");
         setTag("");
         setSuggestedTag(bumpTag(savedTag) ?? suggestedTag);
@@ -271,21 +276,22 @@ export function ItemForm(p: Props) {
             </div>
 
             <div className="min-w-0 flex-1">
-              <SectionTitle required>{t("What is it", "आइटम क्या है")}</SectionTitle>
-              <div className="flex flex-wrap gap-1.5">
-                {quickCats.map((c) => (
-                  <Chip key={c} active={c === category} onClick={() => setCategory(c)}>
-                    {catLabel(c, lang)}
+              <SectionTitle required>{t("Type", "प्रकार")}</SectionTitle>
+              <div role="radiogroup" aria-label={t("Type", "प्रकार")} className="mb-3 flex flex-wrap gap-1.5">
+                {BILL_TYPES.map((b) => (
+                  <Chip key={b.id} active={b.id === type} onClick={() => pickType(b.id)}>
+                    {b[lang]}
                   </Chip>
                 ))}
-                <button
-                  type="button"
-                  onClick={() => setCatOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-brand/40 px-3 py-1.5 text-[13.5px] font-medium text-brand hover:bg-brand-50"
-                >
-                  <LayoutGrid className="size-3.5" /> {t("All / new", "सभी / नई")}
-                </button>
               </div>
+              <ProductPicker
+                type={type}
+                value={category}
+                extra={extra[type] ?? []}
+                onChange={setCategory}
+                onAdded={(ty, n) => setExtra((x) => ({ ...x, [ty]: [...(x[ty] ?? []), n] }))}
+                label={t("Item", "आइटम")}
+              />
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <Field label={t("Name / design", "नाम / डिज़ाइन")} className="col-span-2">
                   <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("e.g. payal with ghungroo", "जैसे घुंघरू वाली पायल")} />
@@ -318,7 +324,11 @@ export function ItemForm(p: Props) {
         <Card className="p-4 sm:p-5">
           <SectionTitle>{t("Weight & purity", "वज़न और टंच")}</SectionTitle>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Field label={t("Gross weight", "ग्रॉस वज़न")} required>
+            <Field
+              label={t("Gross weight", "ग्रॉस वज़न")}
+              required={type !== "mrp"}
+              hint={num(pcs) > 1 ? t(`Total of all ${num(pcs)} pcs`, `सभी ${num(pcs)} पीस का कुल`) : type === "mrp" ? t("0 = count by pieces", "0 = पीस से गिनें") : undefined}
+            >
               <AffixInput suffix="g" inputMode="decimal" value={gross} onChange={(e) => setGross(dec(e.target.value))} placeholder="0.000" />
             </Field>
             <Field label={t("Less: stones/thread", "कम करें: नग/धागा")} hint={t("Stones, thread, lac, meena", "पत्थर, धागा, लाख, मीना")}>
@@ -517,7 +527,6 @@ export function ItemForm(p: Props) {
         </div>
       </aside>
 
-      <CategoryDialog open={catOpen} onClose={() => setCatOpen(false)} value={category} onPick={setCategory} extra={p.extraCategories} />
     </form>
   );
 }

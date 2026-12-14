@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import JsBarcode from "jsbarcode";
 import QRCode from "qrcode";
 import { cn } from "./ui";
-import { catLabel } from "@/lib/categories";
+import { billTypeLabel } from "@/lib/billing";
+import { productLabel } from "@/lib/products";
+import type { LabelField } from "@/lib/label-fields";
 import { makeT, type Lang } from "@/lib/i18n";
 
 export type LabelTemplate = "tag" | "label50" | "a4";
@@ -50,14 +52,47 @@ export const TEMPLATES: Record<
 export type LabelItem = {
   id: number;
   tag: string;
+  type: string;
   category: string;
   name: string;
   grossWt: number;
   netWt: number;
   purity: number;
   pcs: number;
+  labourType: string;
+  labour: number;
   fixedSalePrice: number | null;
+  supplier: string;
+  /** owner only: null for staff */
+  purchaseRateKg: number | null;
+  purchaseLabourG: number | null;
 };
+
+const inr = (n: number) => Math.round(n).toLocaleString("en-IN");
+
+/** the label's title and its detail bits, from the chosen fields */
+function labelText(item: LabelItem, fields: LabelField[], lang: "en" | "hi") {
+  const on = new Set(fields);
+  const tr = makeT(lang);
+  const title = [
+    on.has("type") ? billTypeLabel(item.type, lang) : "",
+    on.has("item") ? productLabel(item.category, lang) : "",
+    on.has("design") ? item.name : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const bits: string[] = [];
+  if (on.has("weight")) bits.push(`N ${g3(item.netWt)}g`);
+  if (on.has("gross")) bits.push(`G ${g3(item.grossWt)}g`);
+  if (on.has("pcs") && item.pcs > 1) bits.push(`${item.pcs} ${tr("pcs", "पीस")}`);
+  if (on.has("purity")) bits.push(`${item.purity}%`);
+  if (on.has("labour") && item.labour > 0) bits.push(`${tr("L", "म")} ₹${item.labour}${item.labourType === "fixed" ? "" : "/g"}`);
+  if (on.has("price") && item.fixedSalePrice) bits.push(`₹${inr(item.fixedSalePrice)}`);
+  if (on.has("supplier") && item.supplier) bits.push(item.supplier);
+  if (on.has("prate") && item.purchaseRateKg) bits.push(`${tr("PR", "खभा")} ${inr(item.purchaseRateKg)}`);
+  if (on.has("plabour") && item.purchaseLabourG != null) bits.push(`${tr("PL", "खम")} ${item.purchaseLabourG}`);
+  return { title, bits };
+}
 
 const g3 = (n: number) => n.toFixed(3);
 
@@ -101,21 +136,20 @@ export function Label({
   template,
   code,
   shopName,
-  showPrice,
+  fields,
   lang,
 }: {
   item: LabelItem;
   template: LabelTemplate;
   code: CodeType;
   shopName: string;
-  showPrice: boolean;
+  fields: LabelField[];
   /** the shop's print language */
   lang: Lang;
 }) {
   const t = TEMPLATES[template];
-  const tr = makeT(lang);
-  const price = showPrice && item.fixedSalePrice ? `₹${Math.round(item.fixedSalePrice).toLocaleString("en-IN")}` : null;
-  const title = `${catLabel(item.category, lang)}${item.pcs > 1 ? ` ×${item.pcs}` : ""}`;
+  const { title, bits } = labelText(item, fields, lang);
+  const showShop = fields.includes("shop");
 
   if (template === "tag") {
     // two printable flaps (≈30 mm each) joined by an unprinted tail
@@ -128,16 +162,13 @@ export function Label({
           <div className="flex min-w-0 flex-1 flex-col justify-center leading-[1.2]">
             {code === "barcode" && <Code value={item.tag} type="barcode" className="h-[6.2mm]" />}
             <div className="num mt-[0.6mm] truncate text-[7.2pt] font-bold tracking-tight">{item.tag}</div>
-            {code === "qr" && <div className="truncate text-[6pt]">{title}</div>}
+            {code === "qr" && title && <div className="truncate text-[6pt]">{title}</div>}
           </div>
         </div>
         <div style={{ width: "33mm" }} />
-        <div className="num flex h-full flex-col justify-center overflow-hidden px-[1.2mm] text-[6.4pt] leading-[1.15]" style={{ width: "31mm" }}>
-          <div className="truncate font-bold">{title}</div>
-          <div className="truncate">G {g3(item.grossWt)} · N {g3(item.netWt)}</div>
-          <div className="truncate">
-            {item.purity}%{price ? ` · ${price}` : ""}
-          </div>
+        <div className="num flex h-full flex-col justify-center overflow-hidden px-[1.2mm] text-[6.2pt] leading-[1.15]" style={{ width: "31mm" }}>
+          {title && <div className="truncate font-bold">{title}</div>}
+          <div className="line-clamp-2 break-words">{bits.join(" · ")}</div>
         </div>
       </div>
     );
@@ -150,7 +181,7 @@ export function Label({
       style={{ width: `${t.w}mm`, height: `${t.h}mm`, padding: big ? "2.6mm 3.2mm" : "1.4mm 2mm" }}
     >
       <div className="flex items-baseline justify-between gap-1 leading-[1.3]">
-        <span className={cn("truncate font-bold", big ? "text-[8.5pt]" : "text-[6.6pt]")}>{shopName}</span>
+        <span className={cn("truncate font-bold", big ? "text-[8.5pt]" : "text-[6.6pt]")}>{showShop ? shopName : ""}</span>
         <span className={cn("num shrink-0 font-bold", big ? "text-[9pt]" : "text-[7.4pt]")}>{item.tag}</span>
       </div>
       <div className="flex min-h-0 flex-1 items-center gap-[1.5mm] py-[0.8mm]">
@@ -159,16 +190,8 @@ export function Label({
         ) : null}
         <div className={cn("num min-w-0 flex-1 leading-[1.2]", big ? "text-[8.5pt]" : "text-[6.8pt]")}>
           {code === "barcode" && <Code value={item.tag} type="barcode" className={big ? "mb-[1mm] h-[9mm]" : "mb-[0.6mm] h-[7mm]"} />}
-          <div className="truncate font-bold">
-            {title}
-            {item.name ? <span className="font-normal"> · {item.name}</span> : null}
-          </div>
-          <div className="truncate">
-            G {g3(item.grossWt)} · N {g3(item.netWt)} g
-          </div>
-          <div className="truncate">
-            {tr("Purity", "टंच")} {item.purity}%{price ? ` · ${price}` : ""}
-          </div>
+          {title && <div className="truncate font-bold">{title}</div>}
+          <div className={cn("break-words", big ? "line-clamp-3" : "line-clamp-2")}>{bits.join(" · ")}</div>
         </div>
       </div>
     </div>

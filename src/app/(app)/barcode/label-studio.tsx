@@ -1,14 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCheck, Printer, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Chip, Segmented } from "@/components/client-ui";
 import { Label, TEMPLATES, type CodeType, type LabelItem, type LabelTemplate } from "@/components/labels";
+import { DEFAULT_LABEL_FIELDS, LABEL_FIELDS, parseLabelFields, type LabelField } from "@/lib/label-fields";
 import { useLang, useT } from "@/components/lang";
 import { Badge, Button, Card, EmptyState, Input, cn } from "@/components/ui";
-import { catLabel } from "@/lib/categories";
+import { billTypeLabel } from "@/lib/billing";
+import { productLabel } from "@/lib/products";
 import type { Lang } from "@/lib/i18n";
 import { grams, pct } from "@/lib/format";
 
@@ -20,12 +22,14 @@ export function LabelStudio({
   shopName,
   printLang,
   defaultTemplate,
+  isOwner,
 }: {
   items: StudioItem[];
   preselect: number[];
   shopName: string;
   printLang: Lang;
   defaultTemplate: LabelTemplate;
+  isOwner: boolean;
 }) {
   const router = useRouter();
   const tr = useT();
@@ -35,7 +39,22 @@ export function LabelStudio({
   const [selected, setSelected] = useState<Set<number>>(() => new Set(preselect));
   const [template, setTemplate] = useState<LabelTemplate>(defaultTemplate);
   const [code, setCode] = useState<CodeType>("barcode");
-  const [showPrice, setShowPrice] = useState(false);
+  const [fields, setFields] = useState<LabelField[]>(DEFAULT_LABEL_FIELDS);
+
+  // the chosen fields are remembered on this device
+  useEffect(() => {
+    const saved = localStorage.getItem(FIELDS_KEY);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after mount (no localStorage on the server)
+    if (saved) setFields(parseLabelFields(saved));
+  }, []);
+
+  function toggleField(f: LabelField) {
+    setFields((cur) => {
+      const next = cur.includes(f) ? cur.filter((x) => x !== f) : LABEL_FIELDS.map((x) => x.id).filter((x) => x === f || cur.includes(x));
+      localStorage.setItem(FIELDS_KEY, next.join(","));
+      return next;
+    });
+  }
 
   const visible = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -45,7 +64,8 @@ export function LabelStudio({
         (!term ||
           it.tag.toLowerCase().includes(term) ||
           it.category.toLowerCase().includes(term) ||
-          catLabel(it.category, "hi").includes(term) ||
+          productLabel(it.category, "hi").includes(term) ||
+          it.supplier.toLowerCase().includes(term) ||
           it.name.toLowerCase().includes(term)),
     );
   }, [items, view, q, selected]);
@@ -69,7 +89,7 @@ export function LabelStudio({
       ids: chosen.map((c) => c.id).join(","),
       tpl: template,
       code,
-      price: showPrice ? "1" : "0",
+      f: fields.join(","),
     });
     router.push(`/print/labels?${sp}`);
   }
@@ -123,7 +143,7 @@ export function LabelStudio({
                     <input type="checkbox" className="size-4 accent-[var(--color-brand)]" checked={selected.has(it.id)} onChange={() => toggle(it.id)} />
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-[14.5px] font-medium">
-                        {catLabel(it.category, lang)}
+                        {productLabel(it.category, lang)} <span className="text-[12.5px] font-normal text-muted">{billTypeLabel(it.type, lang)}</span>
                         {it.name && <span className="text-ink-2"> · {it.name}</span>}
                       </div>
                       <div className="num text-[12.5px] text-muted">
@@ -175,10 +195,32 @@ export function LabelStudio({
                 { value: "qr", label: tr("QR code (square)", "QR कोड (चौकोर)") },
               ]}
             />
-            <Chip active={showPrice} onClick={() => setShowPrice((v) => !v)} className="py-1 text-[12.5px]">
-              {tr("Print fixed price", "फिक्स कीमत छापें")}
-            </Chip>
           </div>
+        </Card>
+
+        <Card className="p-4">
+          <div className="mb-2 flex items-baseline justify-between gap-2">
+            <span className="text-[13px] font-medium text-ink-2">{tr("What to print on the tag", "टैग पर क्या छापें")}</span>
+            <span className="text-[11.5px] text-muted">{tr("Tap to add or remove", "जोड़ने / हटाने के लिए दबाएँ")}</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {LABEL_FIELDS.filter((f) => isOwner || !("owner" in f)).map((f) => (
+              <Chip key={f.id} active={fields.includes(f.id)} onClick={() => toggleField(f.id)} className="py-1 text-[12.5px]">
+                {f[lang]}
+              </Chip>
+            ))}
+          </div>
+          {isOwner && fields.some((f) => f === "supplier" || f === "prate" || f === "plabour") && (
+            <p className="mt-2 rounded-lg bg-warn-50 px-3 py-2 text-[12px] text-warn">
+              {tr(
+                "Customers can read the tag — purchase details will be visible to them.",
+                "ग्राहक टैग पढ़ सकते हैं — खरीद की जानकारी उन्हें भी दिखेगी।",
+              )}
+            </p>
+          )}
+          <p className="mt-2 text-[11.5px] text-muted">
+            {tr("The barcode itself always holds the tag number; scanning it on a bill fills type, item and labour.", "बारकोड में हमेशा टैग नंबर होता है; बिल में स्कैन करते ही प्रकार, आइटम और मज़दूरी भर जाते हैं।")}
+          </p>
         </Card>
 
         <Card className="p-4">
@@ -192,7 +234,7 @@ export function LabelStudio({
             {chosen.length ? (
               chosen.slice(0, 3).map((it) => (
                 <div key={it.id} className="shadow-[0_4px_14px_-6px_rgb(0_0_0/0.35)] ring-1 ring-black/10">
-                  <Label item={it} template={template} code={code} shopName={shopName} showPrice={showPrice} lang={printLang} />
+                  <Label item={it} template={template} code={code} shopName={shopName} fields={fields} lang={printLang} />
                 </div>
               ))
             ) : (
@@ -212,3 +254,5 @@ export function LabelStudio({
     </div>
   );
 }
+
+const FIELDS_KEY = "sg.labelFields";

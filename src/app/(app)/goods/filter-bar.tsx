@@ -6,18 +6,19 @@ import { LoaderCircle, Search, X } from "lucide-react";
 import { Segmented } from "@/components/client-ui";
 import { useLang, useT } from "@/components/lang";
 import { Input, Select } from "@/components/ui";
-import { catLabel } from "@/lib/categories";
+import { BILL_TYPES } from "@/lib/billing";
 
 export function GoodsFilterBar({
   q,
   status,
   category,
-  categories,
+  type,
 }: {
   q: string;
   status: "stock" | "sold" | "all";
+  /** item name, set by clicking a row of the stock table */
   category: string;
-  categories: string[];
+  type: string;
 }) {
   const router = useRouter();
   const t = useT();
@@ -26,13 +27,15 @@ export function GoodsFilterBar({
   const [pending, start] = useTransition();
   const first = useRef(true);
 
-  function go(next: { q?: string; status?: string; category?: string }) {
+  function go(next: { q?: string; status?: string; category?: string; type?: string }) {
     const sp = new URLSearchParams();
     const nq = next.q ?? text;
     const ns = next.status ?? status;
     const nc = next.category ?? category;
+    const nt = next.type ?? type;
     if (nq.trim()) sp.set("q", nq.trim());
     if (ns !== "stock") sp.set("status", ns);
+    if (nt) sp.set("type", nt);
     if (nc) sp.set("category", nc);
     const qs = sp.toString();
     start(() => router.replace(qs ? `/goods?${qs}` : "/goods", { scroll: false }));
@@ -85,11 +88,11 @@ export function GoodsFilterBar({
             { value: "all", label: t("All", "सभी") },
           ]}
         />
-        <Select value={category} onChange={(e) => go({ category: e.target.value })} className="h-[38px] w-36 text-[13.5px]">
-          <option value="">{t("All categories", "सभी श्रेणी")}</option>
-          {categories.map((c) => (
-            <option key={c} value={c}>
-              {catLabel(c, lang)}
+        <Select value={type} onChange={(e) => go({ type: e.target.value, category: "" })} className="h-[38px] w-32 text-[13.5px]">
+          <option value="">{t("All types", "सभी प्रकार")}</option>
+          {BILL_TYPES.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b[lang]}
             </option>
           ))}
         </Select>

@@ -7,7 +7,8 @@ import { getDb } from "@/db";
 import { items, settings } from "@/db/schema";
 import { purchasePrice, weights } from "@/lib/calc";
 import { isYmd } from "@/lib/dates";
-import { presetCategory } from "@/lib/categories";
+import { BILL_TYPE_IDS } from "@/lib/billing";
+import { PRESET_PRODUCTS } from "@/lib/products";
 import { makeT, type T } from "@/lib/i18n";
 import { errorMessage, type ActionResult } from "@/lib/result";
 import { requireOwner, requireUser } from "@/server/auth";
@@ -23,14 +24,12 @@ const itemInput = (t: T) =>
   id: z.number().int().positive().optional(),
   tag: z.string().trim().max(40).default(""),
   tagAuto: z.boolean().default(true),
-  category: z.string().trim().min(1, t("Choose what the item is", "आइटम क्या है — चुनें")).max(60),
+  type: z.enum(BILL_TYPE_IDS).default("925"),
+  category: z.string().trim().min(1, t("Choose the item", "आइटम चुनें")).max(80),
   name: z.string().trim().max(120).default(""),
   pcs: z.number().int().min(1).max(9999).default(1),
   size: z.string().trim().max(40).default(""),
-  grossWt: z
-    .number({ message: t("Enter the gross weight", "ग्रॉस वज़न डालें") })
-    .positive(t("Enter the gross weight", "ग्रॉस वज़न डालें"))
-    .max(1_000_000),
+  grossWt: z.number({ message: t("Enter the gross weight", "ग्रॉस वज़न डालें") }).min(0).max(1_000_000),
   lessWt: z.number().min(0).max(1_000_000).default(0),
   purity: z
     .number()
@@ -64,7 +63,8 @@ export async function saveItem(raw: ItemInputType): Promise<ActionResult<{ id: n
     const v = parsed.data;
 
     const { net, fine } = weights(v.grossWt, v.lessWt, v.purity);
-    if (net <= 0) return { ok: false, error: t("Net weight must be more than 0 (gross − less).", "नेट वज़न 0 से ज़्यादा होना चाहिए (ग्रॉस − कम)।") };
+    // MRP goods may be counted by pieces only; everything else needs a weight
+    if (net <= 0 && !(v.type === "mrp" && v.grossWt === 0)) return { ok: false, error: t("Net weight must be more than 0 (gross − less).", "नेट वज़न 0 से ज़्यादा होना चाहिए (ग्रॉस − कम)।") };
 
     const db = await getDb();
     const s = await loadSettings(db);
@@ -95,7 +95,9 @@ export async function saveItem(raw: ItemInputType): Promise<ActionResult<{ id: n
       : { supplier: v.supplier, purchaseDate: v.purchaseDate && isYmd(v.purchaseDate) ? v.purchaseDate : null };
 
     const values = {
-      category: presetCategory(v.category) ?? v.category,
+      type: v.type,
+      // a preset typed in Hindi is stored by its English name, like the bill screen does
+      category: PRESET_PRODUCTS[v.type].find((x) => x.en.toLowerCase() === v.category.toLowerCase() || x.hi === v.category)?.en ?? v.category,
       name: v.name,
       pcs: v.pcs,
       size: v.size,
@@ -190,29 +192,6 @@ export async function uploadItemPhoto(formData: FormData): Promise<ActionResult<
     if (!photo.type.startsWith("image/")) return { ok: false, error: t("Please upload an image.", "सिर्फ़ फ़ोटो अपलोड करें।") };
     const [photoUrl, thumbUrl] = await Promise.all([storePhoto(photo, "photo"), storePhoto(thumb, "thumb")]);
     return { ok: true, data: { photoUrl, thumbUrl } };
-  } catch (err) {
-    return { ok: false, error: errorMessage(err, t) };
-  }
-}
-
-export async function addCategory(name: string): Promise<ActionResult<{ name: string }>> {
-  const t = await getT();
-  try {
-    await requireUser();
-    const clean = name.trim().replace(/\s+/g, " ").slice(0, 60);
-    if (!clean) return { ok: false, error: t("Enter a name.", "नाम डालें।") };
-    const preset = presetCategory(clean);
-    if (preset) return { ok: true, data: { name: preset } };
-    const db = await getDb();
-    const s = await loadSettings(db);
-    if (!s.extraCategories.includes(clean)) {
-      await db
-        .update(settings)
-        .set({ extraCategories: [...s.extraCategories, clean] })
-        .where(eq(settings.id, 1));
-    }
-    revalidatePath("/", "layout");
-    return { ok: true, data: { name: clean } };
   } catch (err) {
     return { ok: false, error: errorMessage(err, t) };
   }
