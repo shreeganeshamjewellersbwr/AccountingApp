@@ -109,7 +109,7 @@ export function addLineToDraft(line: DraftLine): boolean {
 
 const r3 = (n: number) => String(Math.round(n * 1000) / 1000);
 
-/** a stock item as a bill line: weight and labour per piece, rate left for the counter to type */
+/** a stock item as a bill line: weight per piece and labour (per gram on 92.5); the rate is filled by the caller */
 export function draftLineFromItem(it: {
   id: number;
   tag: string;
@@ -122,13 +122,20 @@ export function draftLineFromItem(it: {
   labour: number;
 }): DraftLine {
   const pcs = Math.max(1, it.pcs || 1);
-  const labourPerPiece = it.labourType === "fixed" ? it.labour / pcs : (it.labour * it.netWt) / pcs;
+  const type: BillType = Number(it.purity) === 92.5 ? "925" : "jhewar";
+  // 92.5 bills take labour per gram; other types per piece
+  const labour =
+    type === "925"
+      ? it.labourType === "fixed"
+        ? it.netWt > 0 ? Math.round((it.labour / it.netWt) * 100) / 100 : 0
+        : it.labour
+      : Math.round(it.labourType === "fixed" ? it.labour / pcs : (it.labour * it.netWt) / pcs);
   return {
-    ...blankLine(Number(it.purity) === 92.5 ? "925" : "jhewar"),
+    ...blankLine(type),
     product: it.category || it.name,
     qty: String(pcs),
     weight: r3(it.netWt / pcs),
-    labour: labourPerPiece ? String(Math.round(labourPerPiece)) : "",
+    labour: labour ? String(labour) : "",
     itemId: it.id,
     tag: it.tag,
   };

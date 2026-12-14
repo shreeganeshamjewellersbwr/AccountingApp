@@ -3,15 +3,16 @@
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Banknote, Building2, Check, Clock, Plus, RotateCcw, Smartphone, Tag, Trash, X } from "lucide-react";
+import { Banknote, Building2, Camera, Check, Clock, Plus, RotateCcw, ScanBarcode, Smartphone, Tag, Trash, X } from "lucide-react";
 import { createBill } from "@/app/actions/bills";
 import { addProduct } from "@/app/actions/products";
 import { Dialog } from "@/components/client-ui";
+import { ScannerDialog } from "@/components/scanner-dialog";
 import { useLang, useT } from "@/components/lang";
 import { useLiveSilver } from "@/components/live-silver";
 import { AffixInput, Button, Card, Divider, Field, Input, StepTitle, cn } from "@/components/ui";
-import { BILL_TYPES, billTotals, lineCalc, type BillType } from "@/lib/billing";
-import { blankLine, clearDraft, updateDraft, useDraft, type DraftLine } from "@/lib/bill-draft";
+import { BILL_TYPES, billTotals, labourPerGram, lineCalc, type BillType } from "@/lib/billing";
+import { addLineToDraft, blankLine, clearDraft, draftLineFromItem, updateDraft, useDraft, type DraftLine } from "@/lib/bill-draft";
 import { productOptions } from "@/lib/products";
 import { fmtDate, rs } from "@/lib/format";
 
@@ -27,10 +28,13 @@ export function BillComposer({
   nextBillNo,
   today,
   extraProducts,
+  rateKg,
 }: {
   nextBillNo: number;
   today: string;
   extraProducts: Record<BillType, string[]>;
+  /** the shop's silver rate for today, ₹/kg (0 when not set) */
+  rateKg: number;
 }) {
   const router = useRouter();
   const t = useT();
@@ -40,6 +44,7 @@ export function BillComposer({
   const [extra, setExtra] = useState(extraProducts);
   // a fresh bill always shows one empty line to type into (its key stays stable)
   const [firstLine] = useState(() => blankLine());
+  const live = useLiveSilver();
 
   const lines = d.lines.length ? d.lines : [firstLine];
   const calcs = lines.map((l) => lineCalc(toInput(l)));
@@ -165,7 +170,17 @@ export function BillComposer({
                 {t("Products", "प्रोडक्ट")} <span className="num text-[15px] font-normal text-muted">({lines.length})</span>
               </>
             }
-            hint={t("Amount = Qty × (Weight × Rate + Labour) − Discount", "रकम = मात्रा × (वज़न × भाव + मज़दूरी) − छूट")}
+            hint={t("Scan a tag to fill a line by itself, or type the product", "टैग स्कैन करें तो लाइन अपने आप भर जाएगी, या प्रोडक्ट लिखें")}
+          />
+          <TagScan
+            onItem={(it) => {
+              const line = draftLineFromItem(it);
+              // rate: the one already typed on the bill for this type, else the shop's rate, else live silver
+              const typed = [...d.lines].reverse().find((l) => l.type === line.type && l.rate)?.rate;
+              const kg = rateKg > 0 ? rateKg : live?.ok ? live.indiaKg : 0;
+              line.rate = typed ?? (kg > 0 ? String(Math.round(kg / 10) / 100) : "");
+              return addLineToDraft(line);
+            }}
           />
           <ol className="space-y-3">
             {lines.map((l, i) => (
@@ -308,7 +323,77 @@ export function BillComposer({
 }
 
 function toInput(l: DraftLine) {
-  return { qty: num(l.qty), weight: num(l.weight), rate: num(l.rate), labour: num(l.labour), discount: num(l.discount) };
+  return { qty: num(l.qty), weight: num(l.weight), rate: num(l.rate), labour: num(l.labour), discount: num(l.discount), type: l.type };
+}
+
+type ScannedItem = Parameters<typeof draftLineFromItem>[0] & { status: string; billNo: number | null };
+
+/* scan a stock tag (camera, or a USB/Bluetooth scanner typing into the box) to add it as a filled line */
+function TagScan({ onItem }: { onItem: (it: ScannedItem) => boolean }) {
+  const t = useT();
+  const [code, setCode] = useState("");
+  const [camera, setCamera] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  async function find(raw: string) {
+    const tag = raw.trim();
+    if (!tag || busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/items/search?tag=${encodeURIComponent(tag)}&all=1`);
+      if (!res.ok) return void toast.error(t("Could not look up the tag. Try again.", "टैग नहीं ढूँढ पाए। फिर कोशिश करें।"));
+      const it = ((await res.json()) as { items: ScannedItem[] }).items[0];
+      if (!it) return void toast.error(t(`No item has the tag ${tag}.`, `टैग ${tag} किसी आइटम पर नहीं मिला।`));
+      if (it.status !== "stock") return void toast.error(t(`${it.tag} is already sold (bill #${it.billNo}).`, `${it.tag} पहले ही बिक चुका है (बिल #${it.billNo})।`));
+      if (!onItem(it)) return void toast.error(t(`${it.tag} is already on this bill.`, `${it.tag} इस बिल में पहले से है।`));
+      toast.success(t(`${it.tag} added`, `${it.tag} जोड़ा`));
+      setCode("");
+    } finally {
+      setBusy(false);
+      input.current?.focus();
+    }
+  }
+
+  return (
+    <>
+      <form
+        className="mb-3 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          find(code);
+        }}
+      >
+        <div className="relative flex-1">
+          <ScanBarcode className="pointer-events-none absolute top-1/2 left-3.5 size-4.5 -translate-y-1/2 text-gold" />
+          <Input
+            ref={input}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder={t("Scan or type a tag (e.g. SG-0001)", "टैग स्कैन करें या लिखें (जैसे SG-0001)")}
+            aria-label={t("Tag", "टैग")}
+            className="num pl-10 uppercase"
+            autoComplete="off"
+            enterKeyHint="go"
+          />
+        </div>
+        <Button type="submit" variant="secondary" disabled={!code.trim() || busy}>
+          {t("Add", "जोड़ें")}
+        </Button>
+        <Button type="button" variant="outline" onClick={() => setCamera(true)} aria-label={t("Scan with camera", "कैमरा से स्कैन करें")}>
+          <Camera />
+        </Button>
+      </form>
+      <ScannerDialog
+        open={camera}
+        onClose={() => setCamera(false)}
+        onDetect={(text) => {
+          setCamera(false);
+          find(text);
+        }}
+      />
+    </>
+  );
 }
 
 function TotalRow({ label, value }: { label: string; value: string }) {
@@ -400,7 +485,7 @@ function LineEditor({
         <Field label={t("Rate @ ₹/g", "भाव @ ₹/g")}>
           <AffixInput prefix="₹" inputMode="decimal" value={l.rate} onChange={(e) => onChange({ rate: dec(e.target.value) })} placeholder="0" />
         </Field>
-        <Field label={t("Labour / pc", "मज़दूरी / पीस")}>
+        <Field label={labourPerGram(l.type) ? t("Labour @ ₹/g", "मज़दूरी @ ₹/g") : t("Labour / pc", "मज़दूरी / पीस")}>
           <AffixInput prefix="₹" inputMode="decimal" value={l.labour} onChange={(e) => onChange({ labour: dec(e.target.value) })} placeholder="0" />
         </Field>
         <Field label={t("Discount ₹", "छूट ₹")} className="col-span-2 sm:col-span-1">
@@ -413,7 +498,10 @@ function LineEditor({
 
       <div className="mt-3 flex flex-wrap items-end justify-between gap-2 border-t border-line pt-3">
         <span className="num text-[13.5px] text-muted">
-          {num(l.qty)} × ({g3(num(l.weight))} g × ₹{num(l.rate)} + ₹{num(l.labour)}){c.discount ? ` − ₹${c.discount}` : ""}
+          {labourPerGram(l.type)
+            ? `${num(l.qty)} × ${g3(num(l.weight))} g × (₹${num(l.rate)} + ₹${num(l.labour)})`
+            : `${num(l.qty)} × (${g3(num(l.weight))} g × ₹${num(l.rate)} + ₹${num(l.labour)})`}
+          {c.discount ? ` − ₹${c.discount}` : ""}
         </span>
         <span className="flex items-baseline gap-2">
           <span className="text-[14px] text-ink-2">{t("Amount", "रकम")}</span>

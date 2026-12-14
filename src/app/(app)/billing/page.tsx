@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/ui";
 import { requireUser } from "@/server/auth";
 import { makeT } from "@/lib/i18n";
 import { todayIST } from "@/lib/dates";
-import { loadSettings } from "@/server/settings";
+import { loadRate, loadSettings } from "@/server/settings";
 import { shopProducts } from "@/server/products";
 import { BillComposer } from "./bill-composer";
 import { BILLING_NAV } from "./nav";
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Billing" };
 export default async function BillingPage() {
   const user = await requireUser();
   const t = makeT(user.lang);
-  const [settings, extra] = await Promise.all([loadSettings(), shopProducts()]);
+  const [settings, extra, rate] = await Promise.all([loadSettings(), shopProducts(), loadRate()]);
   return (
     <>
       <PageHeader
@@ -22,7 +22,7 @@ export default async function BillingPage() {
         subtitle={t("Type the customer, add products, take payment.", "ग्राहक लिखें, प्रोडक्ट जोड़ें, पैसे लें।")}
       />
       <SubNav items={BILLING_NAV} />
-      <BillComposer nextBillNo={settings.billSeq} today={todayIST()} extraProducts={extra} />
+      <BillComposer nextBillNo={settings.billSeq} today={todayIST()} extraProducts={extra} rateKg={rate.rateKg} />
     </>
   );
 }

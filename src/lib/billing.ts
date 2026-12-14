@@ -36,18 +36,23 @@ export type LineInput = {
   weight: number;
   /** ₹ per gram */
   rate: number;
-  /** ₹ per piece */
+  /** ₹ per piece; ₹ per gram on a 92.5 line (see labourPerGram) */
   labour: number;
   /** ₹ off this line */
   discount: number;
+  /** the bill type; 92.5 lines charge labour per gram */
+  type?: string;
 };
+
+/** 92.5 bills charge labour per gram: amount = qty × weight × (rate + labour) − discount */
+export const labourPerGram = (type: string | undefined) => type === "925";
 
 export type LineCalc = {
   /** qty × weight */
   totalWeight: number;
   /** qty × weight × rate */
   metal: number;
-  /** qty × labour */
+  /** qty × labour (92.5: qty × weight × labour) */
   labour: number;
   /** before discount */
   gross: number;
@@ -60,7 +65,9 @@ export function lineCalc(l: LineInput): LineCalc {
   const qty = Math.max(0, Math.round(n(l.qty)));
   const totalWeight = Math.round(qty * n(l.weight) * 1000) / 1000;
   const metal = rupee(qty * n(l.weight) * n(l.rate));
-  const labour = rupee(qty * n(l.labour));
+  const labour = labourPerGram(l.type)
+    ? rupee(qty * n(l.weight) * (n(l.rate) + n(l.labour))) - metal
+    : rupee(qty * n(l.labour));
   const gross = metal + labour;
   const discount = rupee(n(l.discount));
   return { totalWeight, metal, labour, gross, discount, amount: gross - discount };

@@ -16,6 +16,21 @@ describe("lineCalc", () => {
     expect(c.metal).toBe(1870); // 1870.27
     expect(c.amount).toBe(1870);
   });
+  it("92.5: labour is per gram — qty × weight × (rate + labour) − discount", () => {
+    // 2 pcs of 10 g, silver ₹150/g, labour ₹20/g, ₹50 off → 2 × 10 × 170 − 50
+    const c = lineCalc({ type: "925", qty: 2, weight: 10, rate: 150, labour: 20, discount: 50 });
+    expect(c.metal).toBe(3000);
+    expect(c.labour).toBe(400);
+    expect(c.gross).toBe(3400);
+    expect(c.amount).toBe(3350);
+  });
+  it("92.5 rounds the whole line once", () => {
+    const c = lineCalc({ type: "925", qty: 1, weight: 12.345, rate: 151.5, labour: 18.5, discount: 0 });
+    expect(c.gross).toBe(2099); // 12.345 × 170 = 2098.65
+  });
+  it("other types keep labour per piece", () => {
+    expect(lineCalc({ type: "jhewar", qty: 2, weight: 10, rate: 150, labour: 100, discount: 0 }).gross).toBe(3200);
+  });
   it("treats blanks as zero", () => {
     expect(lineCalc({ qty: 1, weight: NaN, rate: 150, labour: 0, discount: 0 }).amount).toBe(0);
   });

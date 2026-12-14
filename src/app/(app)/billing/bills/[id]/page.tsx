@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Badge, Card, Row, cn } from "@/components/ui";
-import { billTypeLabel } from "@/lib/billing";
+import { billTypeLabel, labourPerGram, rupee } from "@/lib/billing";
 import { productLabel } from "@/lib/products";
 import { fmtDateTime, rs } from "@/lib/format";
 import { makeT } from "@/lib/i18n";
@@ -75,7 +75,7 @@ export default async function BillPage({ params }: PageProps<"/billing/bills/[id
                   <th className="px-3 py-2.5 text-right font-medium">{t("Qty", "मात्रा")}</th>
                   <th className="px-3 py-2.5 text-right font-medium">{t("Weight / pc", "वज़न / पीस")}</th>
                   <th className="px-3 py-2.5 text-right font-medium">{t("Rate @", "भाव @")}</th>
-                  <th className="px-3 py-2.5 text-right font-medium">{t("Labour / pc", "मज़दूरी / पीस")}</th>
+                  <th className="px-3 py-2.5 text-right font-medium">{t("Labour", "मज़दूरी")}</th>
                   <th className="px-3 py-2.5 text-right font-medium">{t("Discount", "छूट")}</th>
                   <th className="px-4 py-2.5 text-right font-medium">{t("Amount", "रकम")}</th>
                 </tr>
@@ -94,7 +94,7 @@ export default async function BillPage({ params }: PageProps<"/billing/bills/[id
                     <td className="px-3 py-3 text-right">{l.qty}</td>
                     <td className="px-3 py-3 text-right">{g3(l.weight)} g</td>
                     <td className="px-3 py-3 text-right">₹{l.rate.toLocaleString("en-IN")}/g</td>
-                    <td className="px-3 py-3 text-right">{rs(l.labour)}</td>
+                    <td className="px-3 py-3 text-right">{labourPerGram(l.type) && isPerGram(l) ? `₹${l.labour.toLocaleString("en-IN")}/g` : rs(l.labour)}</td>
                     <td className="px-3 py-3 text-right">{l.discount ? `−${rs(l.discount)}` : "—"}</td>
                     <td className="px-4 py-3 text-right text-[15.5px] font-semibold">{rs(l.amount)}</td>
                   </tr>
@@ -127,4 +127,9 @@ export default async function BillPage({ params }: PageProps<"/billing/bills/[id
       </div>
     </>
   );
+}
+
+/** 92.5 lines saved before labour became per gram (Dec 2026) kept labour per piece */
+function isPerGram(l: { qty: number; weight: number; rate: number; labour: number; gross: number }) {
+  return rupee(l.qty * l.weight * (l.rate + l.labour)) === l.gross;
 }
