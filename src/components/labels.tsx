@@ -177,7 +177,8 @@ export function Label({
   if (template === "tag2") {
     // fixed layout: the front flap stays with the shop, the back flap is what the customer reads
     const tr = makeT(lang);
-    const labour = item.labour > 0 ? `₹${item.labour}${item.labourType === "fixed" ? tr("/pc", "/पीस") : "/g"}` : "—";
+    // silver rate + labour, written the shop's way: "Sil+ 25"
+    const labour = `Sil+ ${item.labour}`;
     const front = [item.supplier, item.purchaseRateKg ? `PR ${inr(item.purchaseRateKg)}` : ""].filter(Boolean).join(" · ");
     return (
       <div className="label-box flex bg-white text-black" style={{ width: `${t.w}mm`, height: `${t.h}mm` }}>
@@ -200,7 +201,7 @@ export function Label({
             {tr("Purity", "टंच")} {item.purity}%
           </div>
           <div className="truncate">
-            {tr("Labour", "मज़दूरी")} {labour}
+            {labour}
           </div>
           <div className="truncate">
             {tr("Net", "नेट")} {g3(item.netWt)} g
