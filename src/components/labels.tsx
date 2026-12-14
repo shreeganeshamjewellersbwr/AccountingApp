@@ -181,30 +181,34 @@ export function Label({
     const labour = `Sil+ ${item.labour}`;
     const front = [item.supplier, item.purchaseRateKg ? `PR ${inr(item.purchaseRateKg)}` : ""].filter(Boolean).join(" · ");
     return (
-      // the tag folds at ≈31 mm into two flaps; everything past ≈65 mm is the thin tail
+      // measured on the shop's tag: it folds at ≈33 mm and the thin tail starts at ≈68 mm.
+      // The first 2 mm don't reach the printer, so each flap's text sits centred inside its flap.
       <div className="label-box flex bg-white text-black" style={{ width: `${t.w}mm`, height: `${t.h}mm` }}>
         {/* front flap */}
-        <div className="flex h-full flex-col justify-center overflow-hidden px-[1.2mm] leading-[1.15]" style={{ width: "30mm" }}>
-          <div className="flex items-center gap-[1mm]">
-            <Code value={item.tag} type={code} className={code === "qr" ? "h-[7mm] w-[7mm] shrink-0" : "h-[6.5mm]"} />
-            {code === "qr" && <div className="num min-w-0 flex-1 truncate text-[7.5pt] font-bold">{item.tag}</div>}
+        <div className="flex h-full flex-col items-center justify-center overflow-hidden leading-[1.15]" style={{ marginLeft: "2.5mm", width: "29.5mm" }}>
+          <div className="flex items-center gap-[0.6mm]">
+            <div className="flex flex-col items-center">
+              <Code value={item.tag} type={code} className={code === "qr" ? "h-[8mm] w-[8mm] shrink-0" : "h-[7mm]"} />
+              <div className="num mt-[0.3mm] text-[8pt] font-extrabold tracking-tight">{item.tag}</div>
+            </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/sgj-mark.webp" alt="" className="size-[6.2mm] shrink-0 object-contain contrast-125 grayscale invert" />
+            <img src="/brand/sgj-mark-print.png" alt="" className="h-[9.5mm] w-auto shrink-0 object-contain" />
           </div>
-          {code === "barcode" && <div className="num mt-[0.3mm] truncate text-[7.5pt] font-bold tracking-tight">{item.tag}</div>}
-          <div className="num truncate text-[6.2pt] tracking-tight">{front || "\u00a0"}</div>
+          <div className="num max-w-full truncate text-[6.8pt] font-bold tracking-tight">{front || "\u00a0"}</div>
         </div>
         {/* fold */}
-        <div style={{ width: "4mm" }} />
+        <div className="shrink-0" style={{ width: "3mm" }} />
         {/* back flap */}
-        <div className="num flex h-full flex-col justify-center overflow-hidden px-[1.2mm] text-[7.2pt] leading-[1.18]" style={{ width: "30mm" }}>
-          <div className="truncate text-[8pt] font-bold">{productLabel(item.category, lang)}</div>
-          <div className="truncate">
-            {tr("Purity", "टंच")} {item.purity}%
-          </div>
-          <div className="truncate">{labour}</div>
-          <div className="truncate">
-            {tr("Net", "नेट")} {g3(item.netWt)} g
+        <div className="flex h-full items-center justify-center overflow-hidden" style={{ width: "33mm" }}>
+          <div className="num max-w-full text-[8pt] font-bold leading-[1.15]">
+            <div className="truncate text-[9pt] font-extrabold">{productLabel(item.category, lang)}</div>
+            <div className="truncate">
+              {tr("Purity", "टंच")} {item.purity}%
+            </div>
+            <div className="truncate">{labour}</div>
+            <div className="truncate">
+              {tr("Net", "नेट")} {g3(item.netWt)} g
+            </div>
           </div>
         </div>
       </div>
