@@ -16,7 +16,8 @@ export const LABEL_FIELDS = [
 ] as const;
 
 export type LabelField = (typeof LABEL_FIELDS)[number]["id"];
-export const DEFAULT_LABEL_FIELDS: LabelField[] = ["shop", "type", "item", "weight", "labour"];
+/** private by default: only the barcode and the tag number; the details show only when scanned in the app */
+export const DEFAULT_LABEL_FIELDS: LabelField[] = [];
 export const OWNER_LABEL_FIELDS = new Set<string>(LABEL_FIELDS.filter((f) => "owner" in f).map((f) => f.id));
 
 export function parseLabelFields(v: unknown): LabelField[] {
@@ -24,5 +25,5 @@ export function parseLabelFields(v: unknown): LabelField[] {
   const list = String(v ?? "")
     .split(",")
     .filter((x) => ids.has(x)) as LabelField[];
-  return list.length ? Array.from(new Set(list)) : DEFAULT_LABEL_FIELDS;
+  return Array.from(new Set(list));
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCheck, Printer, Search } from "lucide-react";
+import { CheckCheck, Lock, Printer, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Chip, Segmented } from "@/components/client-ui";
 import { Label, TEMPLATES, type CodeType, type LabelItem, type LabelTemplate } from "@/components/labels";
@@ -45,7 +45,7 @@ export function LabelStudio({
   useEffect(() => {
     const saved = localStorage.getItem(FIELDS_KEY);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after mount (no localStorage on the server)
-    if (saved) setFields(parseLabelFields(saved));
+    if (saved != null) setFields(parseLabelFields(saved));
   }, []);
 
   function toggleField(f: LabelField) {
@@ -203,6 +203,29 @@ export function LabelStudio({
             <span className="text-[13px] font-medium text-ink-2">{tr("What to print on the tag", "टैग पर क्या छापें")}</span>
             <span className="text-[11.5px] text-muted">{tr("Tap to add or remove", "जोड़ने / हटाने के लिए दबाएँ")}</span>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setFields([]);
+              localStorage.setItem(FIELDS_KEY, "");
+            }}
+            className={cn(
+              "mb-2 flex w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all",
+              fields.length === 0 ? "border-brand bg-brand-50 ring-2 ring-brand/15" : "border-line hover:border-line-strong",
+            )}
+          >
+            <Lock className="mt-0.5 size-4 shrink-0 text-brand" />
+            <span>
+              <span className="block text-[14px] font-medium">{tr("Only barcode + tag number (private)", "सिर्फ़ बारकोड + टैग नंबर (प्राइवेट)")}</span>
+              <span className="text-[12px] text-muted">
+                {tr(
+                  "Others see just the number. Type, item, weight, labour and purchase show only when you scan it in this app.",
+                  "दूसरों को सिर्फ़ नंबर दिखेगा। प्रकार, आइटम, वज़न, मज़दूरी और खरीद सिर्फ़ इस ऐप में स्कैन करने पर दिखेंगे।",
+                )}
+              </span>
+            </span>
+          </button>
+          <div className="mb-1.5 text-[12px] text-muted">{tr("Or also print:", "या ये भी छापें:")}</div>
           <div className="flex flex-wrap gap-1.5">
             {LABEL_FIELDS.filter((f) => isOwner || !("owner" in f)).map((f) => (
               <Chip key={f.id} active={fields.includes(f.id)} onClick={() => toggleField(f.id)} className="py-1 text-[12.5px]">
@@ -219,7 +242,10 @@ export function LabelStudio({
             </p>
           )}
           <p className="mt-2 text-[11.5px] text-muted">
-            {tr("The barcode itself always holds the tag number; scanning it on a bill fills type, item and labour.", "बारकोड में हमेशा टैग नंबर होता है; बिल में स्कैन करते ही प्रकार, आइटम और मज़दूरी भर जाते हैं।")}
+            {tr(
+              "The barcode holds only the tag number — any other scanner app shows just that. Scanning it on a bill here fills type, item and labour.",
+              "बारकोड में सिर्फ़ टैग नंबर होता है — किसी और स्कैनर ऐप में बस वही दिखेगा। यहाँ बिल में स्कैन करते ही प्रकार, आइटम और मज़दूरी भर जाते हैं।",
+            )}
           </p>
         </Card>
 
