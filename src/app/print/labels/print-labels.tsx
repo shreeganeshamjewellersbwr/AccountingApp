@@ -37,10 +37,12 @@ export function PrintLabels({
     const style = document.createElement("style");
     style.textContent = `${t.page}
       @media print {
-        html, body { background: #fff !important; }
+        html, body { background: #fff !important; margin: 0 !important; height: auto !important; min-height: 0 !important; }
+        .label-page { min-height: 0 !important; }
         .label-sheet { padding: 0 !important; gap: 0 !important; background: none !important; }
         .label-sheet .label-box { box-shadow: none !important; outline: none !important; }
-        .label-sheet.single .label-box { break-after: page; page-break-after: always; }
+        /* one label per page — but no page break after the last one, or a blank page comes out */
+        .label-sheet.single > *:not(:last-child) { break-after: page; page-break-after: always; }
       }`;
     document.head.appendChild(style);
     // give barcodes a moment to draw, then open the print dialog once
@@ -61,7 +63,7 @@ export function PrintLabels({
   }
 
   return (
-    <div className="min-h-dvh bg-canvas">
+    <div className="label-page min-h-dvh bg-canvas">
       <div className="no-print sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-3">
         <Button variant="ghost" onClick={() => router.push("/barcode")}>
           <ArrowLeft /> {tr("Barcode", "बारकोड")}
