@@ -4,8 +4,8 @@ import { useSyncExternalStore } from "react";
 import { isBillType, type BillType } from "./billing";
 
 /**
- * The bill being typed at the counter. Kept in localStorage so it survives a
- * page reload, and so "Add to bill" on a stock item can add to it.
+ * The bill being typed at the counter. Kept in memory while the app is open, so
+ * "Add to bill" on a stock item can add to it; a page refresh starts a clean bill.
  * Numbers stay as the typed text until the bill is saved.
  */
 
@@ -51,37 +51,26 @@ const listeners = new Set<() => void>();
 
 function read(): Draft {
   if (cache) return cache;
+  // the bill lives only while the app is open: a refresh starts a clean bill.
+  // Older versions kept it in the browser, so drop any copy left behind.
   try {
-    const raw = localStorage.getItem(KEY);
-    cache = raw ? { ...EMPTY_DRAFT, ...(JSON.parse(raw) as Partial<Draft>) } : EMPTY_DRAFT;
+    localStorage.removeItem(KEY);
   } catch {
-    cache = EMPTY_DRAFT;
+    /* storage blocked */
   }
+  cache = EMPTY_DRAFT;
   return cache;
 }
 
 function write(next: Draft) {
   cache = next;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {
-    /* storage full or blocked: keep in memory */
-  }
   listeners.forEach((l) => l());
 }
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === KEY) {
-      cache = null;
-      listener();
-    }
-  };
-  window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
   };
 }
 

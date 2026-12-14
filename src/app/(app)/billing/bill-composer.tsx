@@ -53,7 +53,9 @@ export function BillComposer({
 
   const lines = d.lines.length ? d.lines : [firstLine];
   const calcs = lines.map((l) => lineCalc(toInput(l)));
-  const tot = billTotals(lines.map(toInput), { cash: num(d.cash), upi: num(d.upi), bank: num(d.bank) });
+  // an untouched empty line is not a product yet: keep it out of the totals ("1 pc · 0 g")
+  const filled = lines.filter((l) => l.product.trim() || num(l.weight) > 0 || num(l.labour) > 0);
+  const tot = billTotals(filled.map(toInput), { cash: num(d.cash), upi: num(d.upi), bank: num(d.bank) });
 
   // what the whole bill needs of each item, to warn when stock is less
   const needs = new Map<string, { wt: number; pcs: number }>();
