@@ -8,6 +8,7 @@ import { formatTag, getItem, supplierNames } from "@/server/items";
 import { shopProducts } from "@/server/products";
 import { basisOf, loadRate, loadSettings } from "@/server/settings";
 import { ItemForm, type ItemFormInitial } from "../item-form";
+import { StockImport } from "../stock-import";
 
 export const metadata: Metadata = { title: "Add stock" };
 
@@ -62,9 +63,10 @@ export default async function NewItemPage({ searchParams }: PageProps<"/goods/ne
         subtitle={
           source
             ? t(`Filled from ${source.tag} — change the photo and weight`, `${source.tag} से भरा गया — फ़ोटो और वज़न बदलें`)
-            : t("Type → item → weight → labour → purchased from. Each entry gets a tag to print.", "प्रकार → आइटम → वज़न → मज़दूरी → कहाँ से खरीदा। हर एंट्री को एक टैग मिलेगा।")
+            : t("Type → item → net weight → purchased from. Each entry gets a tag to print.", "प्रकार → आइटम → नेट वज़न → कहाँ से खरीदा। हर एंट्री को एक टैग मिलेगा।")
         }
       />
+      {!source && <StockImport />}
       <ItemForm
         mode="new"
         initial={initial}

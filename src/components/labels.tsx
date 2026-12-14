@@ -9,7 +9,7 @@ import { productLabel } from "@/lib/products";
 import type { LabelField } from "@/lib/label-fields";
 import { makeT, type Lang } from "@/lib/i18n";
 import { barcodeValue, MODULE_MM } from "@/lib/barcode";
-import { prOnTag } from "@/lib/price-code";
+import { encodeDigits, prOnTag } from "@/lib/price-code";
 
 import type { LabelTemplate } from "@/lib/label-fields";
 export type { LabelTemplate };
@@ -80,6 +80,8 @@ export type LabelItem = {
   /** owner only: null for staff */
   purchaseRateKg: number | null;
   purchaseLabourG: number | null;
+  /** owner only: total cost of the entry */
+  purchasePrice?: number | null;
 };
 
 const inr = (n: number) => Math.round(n).toLocaleString("en-IN");
@@ -183,7 +185,19 @@ export function Label({
     const tr = makeT(lang);
     // silver rate + labour, written the shop's way: "Sil+ 25"
     const labour = `Sil+ ${item.labour}`;
-    const front = [item.supplier, item.purchaseRateKg ? `PR ${prOnTag(item.purchaseRateKg, priceCode)}` : ""].filter(Boolean).join(" · ");
+    // MRP goods: price per piece instead of purity / labour / weight
+    const isMrp = item.type === "mrp";
+    const perPc = (v: number | null | undefined) => (v != null && v > 0 ? Math.round(v / Math.max(1, item.pcs)) : null);
+    const mrp = perPc(item.fixedSalePrice);
+    const mrpCost = perPc(item.purchasePrice);
+    const pr = isMrp
+      ? mrpCost != null
+        ? `PR ${encodeDigits(String(mrpCost), priceCode)}`
+        : ""
+      : item.purchaseRateKg
+        ? `PR ${prOnTag(item.purchaseRateKg, priceCode)}`
+        : "";
+    const front = [item.supplier, pr].filter(Boolean).join(" · ");
     return (
       // measured on the shop's tag: it folds at ≈33 mm and the thin tail starts at ≈68 mm.
       // The first 2 mm don't reach the printer, so each flap's text sits centred inside its flap.
@@ -207,13 +221,19 @@ export function Label({
         <div className="flex h-full items-center justify-center overflow-hidden" style={{ width: "33mm" }}>
           <div className="num max-w-full text-[8.5pt] font-extrabold leading-[1.1]">
             <div className="truncate text-[9.5pt] font-black">{productLabel(item.category, lang)}</div>
-            <div className="truncate">
-              {tr("Purity", "टंच")} {item.purity}%
-            </div>
-            <div className="truncate">{labour}</div>
-            <div className="truncate">
-              {tr("Net", "नेट")} {g3(item.netWt)} g
-            </div>
+            {isMrp ? (
+              <div className="truncate text-[10pt] font-black">MRP ₹{mrp != null ? inr(mrp) : "—"}</div>
+            ) : (
+              <>
+                <div className="truncate">
+                  {tr("Purity", "टंच")} {item.purity}%
+                </div>
+                <div className="truncate">{labour}</div>
+                <div className="truncate">
+                  {tr("Net", "नेट")} {g3(item.netWt)} g
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>

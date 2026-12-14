@@ -1,0 +1,164 @@
+"use client";
+
+import { useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Download, FileSpreadsheet, Upload, X } from "lucide-react";
+import { toast } from "sonner";
+import { importItems } from "@/app/actions/items";
+import { useT } from "@/components/lang";
+import { Button, Card } from "@/components/ui";
+import { billTypeLabel } from "@/lib/billing";
+import { TEMPLATE_NOTES, parseCsv, sheetToRows, templateCsv, type ImportResult } from "@/lib/stock-import";
+
+/** add many stock entries at once from an Excel (.xlsx) or CSV file */
+export function StockImport() {
+  const router = useRouter();
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [file, setFile] = useState("");
+  const [result, setResult] = useState<ImportResult | null>(null);
+  const [reading, setReading] = useState(false);
+  const [pending, start] = useTransition();
+  const input = useRef<HTMLInputElement>(null);
+
+  function downloadTemplate() {
+    const url = URL.createObjectURL(new Blob([templateCsv()], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "stock-template.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function read(f: File | undefined) {
+    if (!f) return;
+    setReading(true);
+    setResult(null);
+    setFile(f.name);
+    try {
+      const lower = f.name.toLowerCase();
+      let table: (string | number | boolean | Date | null)[][];
+      if (lower.endsWith(".csv")) table = parseCsv(await f.text());
+      else if (lower.endsWith(".xlsx")) {
+        const { readSheet } = await import("read-excel-file/browser");
+        table = (await readSheet(f)) as typeof table;
+      } else throw new Error(t("Choose an .xlsx or .csv file.", ".xlsx या .csv फ़ाइल चुनें।"));
+      setResult(sheetToRows(table));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("Could not read the file.", "फ़ाइल नहीं पढ़ पाए।"));
+      setFile("");
+    } finally {
+      setReading(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+
+  function add() {
+    if (!result?.rows.length) return;
+    start(async () => {
+      const res = await importItems(result.rows);
+      if (!res.ok) return void toast.error(res.error);
+      const { count, first, last } = res.data!;
+      toast.success(t(`${count} entries added · ${first} to ${last}`, `${count} एंट्री जुड़ीं · ${first} से ${last}`));
+      setResult(null);
+      setFile("");
+      setOpen(false);
+      router.push("/barcode");
+    });
+  }
+
+  if (!open) {
+    return (
+      <Button variant="outline" className="mb-4" onClick={() => setOpen(true)}>
+        <FileSpreadsheet /> {t("Add many from Excel / CSV", "Excel / CSV से कई एक साथ जोड़ें")}
+      </Button>
+    );
+  }
+
+  const rows = result?.rows ?? [];
+  return (
+    <Card className="mb-4 p-4 sm:p-5">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div>
+          <h3 className="font-display text-[16px] font-semibold text-ink">{t("Add stock from Excel / CSV", "Excel / CSV से स्टॉक जोड़ें")}</h3>
+          <p className="text-[12.5px] text-muted">{t("Keep the template's first row (column names). One row = one stock entry = one tag.", "टेम्पलेट की पहली लाइन (कॉलम नाम) रहने दें। एक लाइन = एक एंट्री = एक टैग।")}</p>
+        </div>
+        <button type="button" onClick={() => setOpen(false)} className="rounded-lg p-1.5 text-muted hover:bg-surface-2" aria-label={t("Close", "बंद करें")}>
+          <X className="size-4" />
+        </button>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={downloadTemplate}>
+          <Download /> {t("Download template", "टेम्पलेट डाउनलोड करें")}
+        </Button>
+        <Button size="sm" onClick={() => input.current?.click()} disabled={reading || pending}>
+          <Upload /> {reading ? t("Reading…", "पढ़ रहा…") : t("Choose Excel / CSV file", "Excel / CSV फ़ाइल चुनें")}
+        </Button>
+        <input ref={input} type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={(e) => read(e.target.files?.[0])} />
+      </div>
+      <ul className="mt-3 list-disc space-y-0.5 pl-5 text-[12px] text-muted">
+        {TEMPLATE_NOTES.map((n) => (
+          <li key={n}>{n}</li>
+        ))}
+      </ul>
+
+      {result && (
+        <div className="mt-4 space-y-3">
+          <div className="text-[13.5px]">
+            <span className="font-medium">{file}</span> · {t(`${rows.length} rows ready`, `${rows.length} लाइन तैयार`)}
+            {result.errors.length > 0 && <span className="text-danger"> · {t(`${result.errors.length} to fix`, `${result.errors.length} ठीक करनी हैं`)}</span>}
+          </div>
+          {result.errors.length > 0 && (
+            <div role="alert" className="rounded-xl bg-danger-50 px-3 py-2 text-[12.5px] text-danger">
+              {result.errors.slice(0, 12).map((e) => (
+                <div key={e}>{e}</div>
+              ))}
+              {result.errors.length > 12 && <div>{t(`…and ${result.errors.length - 12} more`, `…और ${result.errors.length - 12}`)}</div>}
+              <div className="mt-1 font-medium">{t("Fix these rows in the file and choose it again.", "फ़ाइल में ये लाइन ठीक करके फिर चुनें।")}</div>
+            </div>
+          )}
+          {result.unknownColumns.length > 0 && (
+            <div className="text-[12px] text-muted">{t("Columns skipped: ", "छोड़े गए कॉलम: ")}{result.unknownColumns.join(", ")}</div>
+          )}
+          {rows.length > 0 && (
+            <div className="overflow-x-auto rounded-xl border border-line">
+              <table className="w-full text-[12.5px]">
+                <thead className="bg-surface-2 text-left text-muted">
+                  <tr>
+                    <th className="px-2.5 py-1.5">{t("Row", "लाइन")}</th>
+                    <th className="px-2.5 py-1.5">{t("Type", "प्रकार")}</th>
+                    <th className="px-2.5 py-1.5">{t("Item", "आइटम")}</th>
+                    <th className="px-2.5 py-1.5 text-right">{t("Pcs", "पीस")}</th>
+                    <th className="px-2.5 py-1.5 text-right">{t("Net g", "नेट g")}</th>
+                    <th className="px-2.5 py-1.5 text-right">Sil+ / MRP</th>
+                    <th className="px-2.5 py-1.5">{t("Supplier", "सप्लायर")}</th>
+                    <th className="px-2.5 py-1.5">{t("Tag", "टैग")}</th>
+                  </tr>
+                </thead>
+                <tbody className="num">
+                  {rows.slice(0, 8).map((r) => (
+                    <tr key={r.row} className="border-t border-line">
+                      <td className="px-2.5 py-1.5 text-muted">{r.row}</td>
+                      <td className="px-2.5 py-1.5">{billTypeLabel(r.type, "en")}</td>
+                      <td className="px-2.5 py-1.5">{r.category}{r.name ? ` · ${r.name}` : ""}</td>
+                      <td className="px-2.5 py-1.5 text-right">{r.pcs}</td>
+                      <td className="px-2.5 py-1.5 text-right">{r.type === "mrp" ? "—" : r.grossWt.toFixed(3)}</td>
+                      <td className="px-2.5 py-1.5 text-right">{r.type === "mrp" ? `₹${(r.fixedSalePrice ?? 0) / r.pcs}` : r.labour}</td>
+                      <td className="px-2.5 py-1.5">{r.supplier}</td>
+                      <td className="px-2.5 py-1.5">{r.tag || t("auto", "अपने आप")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {rows.length > 8 && <div className="border-t border-line px-2.5 py-1.5 text-[12px] text-muted">{t(`…and ${rows.length - 8} more`, `…और ${rows.length - 8}`)}</div>}
+            </div>
+          )}
+          <Button onClick={add} disabled={pending || rows.length === 0 || result.errors.length > 0}>
+            {pending ? t("Adding…", "जोड़ रहे…") : t(`Add ${rows.length} entries`, `${rows.length} एंट्री जोड़ें`)}
+          </Button>
+        </div>
+      )}
+    </Card>
+  );
+}

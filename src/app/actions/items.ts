@@ -53,6 +53,94 @@ const itemInput = (t: T) =>
 
 export type ItemInputType = z.input<ReturnType<typeof itemInput>>;
 
+type ItemInput = z.output<ReturnType<typeof itemInput>>;
+type Tx = Parameters<Parameters<Awaited<ReturnType<typeof getDb>>["transaction"]>[0]>[0];
+
+/** the database values for one entry; purchase details only from the owner */
+function entryValues(v: ItemInput, isOwner: boolean, basis: ReturnType<typeof basisOf>, t: T) {
+  const { net, fine } = weights(v.grossWt, v.lessWt, v.purity);
+  // MRP goods may be counted by pieces only; everything else needs a weight
+  if (net <= 0 && !(v.type === "mrp" && v.grossWt === 0)) throw new Error(t("Enter the net weight.", "नेट वज़न डालें।"));
+
+  const purchase = isOwner
+    ? (() => {
+        const rate = v.purchaseRateKg ?? null;
+        const lab = v.purchaseLabourG ?? null;
+        let price = v.purchasePrice ?? null;
+        if (!v.purchasePriceManual) {
+          price =
+            rate != null && rate > 0
+              ? purchasePrice({ netWt: net, fineWt: fine, purchaseRateKg: rate, purchaseLabourG: lab ?? 0 }, basis)
+              : null;
+        }
+        return {
+          supplier: v.supplier,
+          purchaseDate: v.purchaseDate && isYmd(v.purchaseDate) ? v.purchaseDate : null,
+          purchaseBillNo: v.purchaseBillNo,
+          purchaseRateKg: rate,
+          purchaseLabourG: lab,
+          purchasePrice: price,
+          purchasePriceManual: v.purchasePriceManual && price != null,
+        };
+      })()
+    : { supplier: v.supplier, purchaseDate: v.purchaseDate && isYmd(v.purchaseDate) ? v.purchaseDate : null };
+
+  return {
+    type: v.type,
+    // a preset typed in Hindi is stored by its English name, like the bill screen does
+    category: PRESET_PRODUCTS[v.type].find((x) => x.en.toLowerCase() === v.category.toLowerCase() || x.hi === v.category)?.en ?? v.category,
+    name: v.name,
+    pcs: v.pcs,
+    size: v.size,
+    grossWt: v.grossWt,
+    lessWt: v.lessWt,
+    netWt: net,
+    purity: v.purity,
+    fineWt: fine,
+    labourType: v.labourType,
+    labour: v.labour,
+    stoneCharge: v.stoneCharge,
+    fixedSalePrice: v.fixedSalePrice && v.fixedSalePrice > 0 ? v.fixedSalePrice : null,
+    note: v.note,
+    photoUrl: v.photoUrl ?? null,
+    thumbUrl: v.thumbUrl ?? null,
+    ...purchase,
+  };
+}
+
+async function tagTaken(tx: Tx, tag: string, exceptId?: number) {
+  const [hit] = await tx
+    .select({ id: items.id })
+    .from(items)
+    .where(sql`upper(${items.tag}) = upper(${tag})`);
+  return hit != null && hit.id !== exceptId;
+}
+
+/** adds one entry inside a transaction that has locked the settings row; returns its tag */
+async function insertEntry(
+  tx: Tx,
+  values: ReturnType<typeof entryValues>,
+  v: { tag: string; tagAuto: boolean },
+  createdBy: string,
+  t: T,
+) {
+  const [cfg] = await tx.select().from(settings).where(eq(settings.id, 1)).for("update");
+  let tag = v.tag;
+  if (v.tagAuto || !tag) {
+    let n = cfg.tagSeq;
+    tag = formatTag(cfg.tagPrefix, n);
+    while (await tagTaken(tx, tag)) tag = formatTag(cfg.tagPrefix, ++n);
+    await tx.update(settings).set({ tagSeq: n + 1 }).where(eq(settings.id, 1));
+  } else if (await tagTaken(tx, tag)) {
+    throw new Error(t(`Tag ${tag} is already on another item.`, `टैग ${tag} पहले से किसी और आइटम पर है।`));
+  }
+  const [row] = await tx
+    .insert(items)
+    .values({ ...values, tag, createdBy })
+    .returning({ id: items.id, tag: items.tag });
+  return row;
+}
+
 export async function saveItem(raw: ItemInputType): Promise<ActionResult<{ id: number; tag: string }>> {
   let t = makeT("en");
   try {
@@ -62,75 +150,16 @@ export async function saveItem(raw: ItemInputType): Promise<ActionResult<{ id: n
     if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? t("Please check the details", "जानकारी जाँचें") };
     const v = parsed.data;
 
-    const { net, fine } = weights(v.grossWt, v.lessWt, v.purity);
-    // MRP goods may be counted by pieces only; everything else needs a weight
-    if (net <= 0 && !(v.type === "mrp" && v.grossWt === 0)) return { ok: false, error: t("Net weight must be more than 0 (gross − less).", "नेट वज़न 0 से ज़्यादा होना चाहिए (ग्रॉस − कम)।") };
-
     const db = await getDb();
     const s = await loadSettings(db);
-    const basis = basisOf(s);
-
-    // purchase block is owner-only
-    const purchase = user.isOwner
-      ? (() => {
-          const rate = v.purchaseRateKg ?? null;
-          const lab = v.purchaseLabourG ?? null;
-          let price = v.purchasePrice ?? null;
-          if (!v.purchasePriceManual) {
-            price =
-              rate != null && rate > 0
-                ? purchasePrice({ netWt: net, fineWt: fine, purchaseRateKg: rate, purchaseLabourG: lab ?? 0 }, basis)
-                : null;
-          }
-          return {
-            supplier: v.supplier,
-            purchaseDate: v.purchaseDate && isYmd(v.purchaseDate) ? v.purchaseDate : null,
-            purchaseBillNo: v.purchaseBillNo,
-            purchaseRateKg: rate,
-            purchaseLabourG: lab,
-            purchasePrice: price,
-            purchasePriceManual: v.purchasePriceManual && price != null,
-          };
-        })()
-      : { supplier: v.supplier, purchaseDate: v.purchaseDate && isYmd(v.purchaseDate) ? v.purchaseDate : null };
-
-    const values = {
-      type: v.type,
-      // a preset typed in Hindi is stored by its English name, like the bill screen does
-      category: PRESET_PRODUCTS[v.type].find((x) => x.en.toLowerCase() === v.category.toLowerCase() || x.hi === v.category)?.en ?? v.category,
-      name: v.name,
-      pcs: v.pcs,
-      size: v.size,
-      grossWt: v.grossWt,
-      lessWt: v.lessWt,
-      netWt: net,
-      purity: v.purity,
-      fineWt: fine,
-      labourType: v.labourType,
-      labour: v.labour,
-      stoneCharge: v.stoneCharge,
-      fixedSalePrice: v.fixedSalePrice && v.fixedSalePrice > 0 ? v.fixedSalePrice : null,
-      note: v.note,
-      photoUrl: v.photoUrl ?? null,
-      thumbUrl: v.thumbUrl ?? null,
-      ...purchase,
-    };
+    const values = entryValues(v, user.isOwner, basisOf(s), t);
 
     const result = await db.transaction(async (tx) => {
-      const [cfg] = await tx.select().from(settings).where(eq(settings.id, 1)).for("update");
-      const tagTaken = async (tag: string, exceptId?: number) => {
-        const [hit] = await tx
-          .select({ id: items.id })
-          .from(items)
-          .where(sql`upper(${items.tag}) = upper(${tag})`);
-        return hit != null && hit.id !== exceptId;
-      };
-
       if (v.id) {
         const [existing] = await tx.select({ id: items.id, tag: items.tag }).from(items).where(eq(items.id, v.id));
         if (!existing) throw new Error(t("Item not found.", "आइटम नहीं मिला।"));
         const tag = v.tag || existing.tag;
-        if (tag !== existing.tag && (await tagTaken(tag, v.id))) {
+        if (tag !== existing.tag && (await tagTaken(tx, tag, v.id))) {
           throw new Error(t(`Tag ${tag} is already on another item.`, `टैग ${tag} पहले से किसी और आइटम पर है।`));
         }
         await tx
@@ -139,26 +168,55 @@ export async function saveItem(raw: ItemInputType): Promise<ActionResult<{ id: n
           .where(eq(items.id, v.id));
         return { id: v.id, tag };
       }
-
-      let tag = v.tag;
-      if (v.tagAuto || !tag) {
-        let n = cfg.tagSeq;
-        tag = formatTag(cfg.tagPrefix, n);
-        while (await tagTaken(tag)) tag = formatTag(cfg.tagPrefix, ++n);
-        await tx.update(settings).set({ tagSeq: n + 1 }).where(eq(settings.id, 1));
-      } else if (await tagTaken(tag)) {
-        throw new Error(t(`Tag ${tag} is already on another item.`, `टैग ${tag} पहले से किसी और आइटम पर है।`));
-      }
-
-      const [row] = await tx
-        .insert(items)
-        .values({ ...values, tag, createdBy: user.name })
-        .returning({ id: items.id, tag: items.tag });
-      return row;
+      return insertEntry(tx, values, v, user.name, t);
     });
 
     revalidatePath("/", "layout");
     return { ok: true, data: result };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err, t) };
+  }
+}
+
+/** rows read from an Excel / CSV sheet; all are added, or none if any row is wrong */
+export async function importItems(
+  rows: (Omit<ItemInputType, "id" | "photoUrl" | "thumbUrl"> & { row: number })[],
+): Promise<ActionResult<{ count: number; first: string; last: string }>> {
+  let t = makeT("en");
+  try {
+    const user = await requireUser();
+    t = makeT(user.lang);
+    if (!Array.isArray(rows) || rows.length === 0) return { ok: false, error: t("No rows to add.", "जोड़ने को कोई लाइन नहीं।") };
+    if (rows.length > 2000) return { ok: false, error: t("Up to 2000 rows at a time.", "एक बार में 2000 लाइन तक।") };
+
+    const db = await getDb();
+    const basis = basisOf(await loadSettings(db));
+    const prepared: { v: ItemInput; values: ReturnType<typeof entryValues>; at: string }[] = [];
+    for (const r of rows) {
+      const parsed = itemInput(t).safeParse({ ...r, id: undefined, photoUrl: null, thumbUrl: null });
+      const at = t(`Row ${r.row}`, `लाइन ${r.row}`);
+      if (!parsed.success) return { ok: false, error: `${at}: ${parsed.error.issues[0]?.message ?? ""}` };
+      try {
+        prepared.push({ v: parsed.data, values: entryValues(parsed.data, user.isOwner, basis, t), at });
+      } catch (e) {
+        return { ok: false, error: `${at}: ${errorMessage(e, t)}` };
+      }
+    }
+
+    const tags = await db.transaction(async (tx) => {
+      const out: string[] = [];
+      for (const p of prepared) {
+        try {
+          out.push((await insertEntry(tx, p.values, p.v, user.name, t)).tag);
+        } catch (e) {
+          throw new Error(`${p.at}: ${errorMessage(e, t)}`);
+        }
+      }
+      return out;
+    });
+
+    revalidatePath("/", "layout");
+    return { ok: true, data: { count: tags.length, first: tags[0], last: tags[tags.length - 1] } };
   } catch (err) {
     return { ok: false, error: errorMessage(err, t) };
   }

@@ -208,5 +208,6 @@ export function labelColumns(isOwner: boolean) {
     supplier: items.supplier,
     purchaseRateKg: isOwner ? items.purchaseRateKg : sql<number | null>`null`.mapWith(Number),
     purchaseLabourG: isOwner ? items.purchaseLabourG : sql<number | null>`null`.mapWith(Number),
+    purchasePrice: isOwner ? items.purchasePrice : sql<number | null>`null`.mapWith(Number),
   };
 }

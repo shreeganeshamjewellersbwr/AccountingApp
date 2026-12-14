@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Camera, ImagePlus, LoaderCircle, RotateCcw, Trash } from "lucide-react";
 import { toast } from "sonner";
 import { saveItem, uploadItemPhoto, type ItemInputType } from "@/app/actions/items";
-import { Chip, Segmented } from "@/components/client-ui";
+import { Chip } from "@/components/client-ui";
 import { ProductPicker } from "@/components/product-picker";
 import { useLang, useT } from "@/components/lang";
 import { AffixInput, Button, Card, Divider, Field, Input, Row, Textarea, cn } from "@/components/ui";
@@ -73,14 +73,16 @@ export function ItemForm(p: Props) {
   const [suggestedTag, setSuggestedTag] = useState(p.nextTag);
   const [pcs, setPcs] = useState(String(i.pcs ?? 1));
   const [size, setSize] = useState(i.size ?? "");
-  const [gross, setGross] = useState(s(i.grossWt));
-  const [less, setLess] = useState(s(i.lessWt));
+  // only the net weight is entered; old entries with a "less" weight open with gross − less
+  const [netIn, setNetIn] = useState(s(i.grossWt != null ? Math.round(((i.grossWt ?? 0) - (i.lessWt ?? 0)) * 1000) / 1000 : null));
   const [purity, setPurity] = useState(String(i.purity ?? p.defaults.purity));
-  const [labourType, setLabourType] = useState<"per_gram" | "fixed">(
-    (i.labourType ?? p.defaults.labourType) === "fixed" ? "fixed" : "per_gram",
-  );
+  // new stock takes labour per gram; an older entry keeps its own kind
+  const labourType: "per_gram" | "fixed" = p.mode === "edit" && i.labourType === "fixed" ? "fixed" : "per_gram";
   const [labour, setLabour] = useState(s(i.labour ?? p.defaults.labour));
-  const [stone, setStone] = useState(s(i.stoneCharge));
+  /* MRP goods: just a purchase price and a sale price, per piece */
+  const initPcs = Math.max(1, i.pcs ?? 1);
+  const [mrpSale, setMrpSale] = useState(s(i.fixedSalePrice != null ? Math.round((i.fixedSalePrice / initPcs) * 100) / 100 : null));
+  const [mrpCost, setMrpCost] = useState(s(i.purchasePrice != null ? Math.round((i.purchasePrice / initPcs) * 100) / 100 : null));
   const [supplier, setSupplier] = useState(i.supplier ?? "");
   const [pDate, setPDate] = useState(i.purchaseDate ?? p.today);
   const [pBill, setPBill] = useState(i.purchaseBillNo ?? "");
@@ -97,15 +99,18 @@ export function ItemForm(p: Props) {
   const galRef = useRef<HTMLInputElement>(null);
 
   /* live calculation */
-  const { net, fine } = weights(num(gross), num(less), num(purity));
+  const isMrp = type === "mrp";
+  const pieces = Math.max(1, Math.round(num(pcs)) || 1);
+  const { net, fine } = isMrp ? { net: 0, fine: 0 } : weights(num(netIn), 0, num(purity));
+  const mrpTotal = num(mrpSale) * pieces;
   const sale = salePrice(
     {
       netWt: net,
       fineWt: fine,
       labourType,
       labour: num(labour),
-      stoneCharge: num(stone),
-      fixedSalePrice: num(fixed) > 0 ? num(fixed) : null,
+      stoneCharge: isMrp ? 0 : num(i.stoneCharge ?? 0),
+      fixedSalePrice: isMrp ? (mrpTotal > 0 ? mrpTotal : null) : num(fixed) > 0 ? num(fixed) : null,
     },
     p.rateKg,
     p.basis,
@@ -114,7 +119,7 @@ export function ItemForm(p: Props) {
     num(pRate) > 0
       ? purchasePrice({ netWt: net, fineWt: fine, purchaseRateKg: num(pRate), purchaseLabourG: num(pLabour) }, p.basis)
       : null;
-  const cost = pPriceManual ? (num(pPrice) > 0 ? num(pPrice) : null) : autoCost;
+  const cost = isMrp ? (num(mrpCost) > 0 ? num(mrpCost) * pieces : null) : pPriceManual ? (num(pPrice) > 0 ? num(pPrice) : null) : autoCost;
   const profit = cost != null ? sale.total - cost : null;
 
   function pickType(next: BillType) {
@@ -147,6 +152,36 @@ export function ItemForm(p: Props) {
   }
 
   function payload(): ItemInputType {
+    if (isMrp) {
+      // counted by pieces; the sale price rides on fixed labour so a scanned piece bills at its MRP
+      return {
+        id: p.mode === "edit" ? i.id : undefined,
+        tag: tag.trim(),
+        tagAuto: p.mode === "new" && !tag.trim(),
+        type,
+        category,
+        name,
+        pcs: pieces,
+        size,
+        grossWt: 0,
+        lessWt: 0,
+        purity: num(purity) > 0 ? num(purity) : 100,
+        labourType: "fixed",
+        labour: mrpTotal,
+        stoneCharge: 0,
+        supplier,
+        purchaseDate: pDate || null,
+        purchaseBillNo: pBill,
+        purchaseRateKg: null,
+        purchaseLabourG: null,
+        purchasePrice: num(mrpCost) > 0 ? num(mrpCost) * pieces : null,
+        purchasePriceManual: num(mrpCost) > 0,
+        fixedSalePrice: mrpTotal > 0 ? mrpTotal : null,
+        note,
+        photoUrl,
+        thumbUrl,
+      };
+    }
     return {
       id: p.mode === "edit" ? i.id : undefined,
       tag: tag.trim(),
@@ -156,12 +191,12 @@ export function ItemForm(p: Props) {
       name,
       pcs: Math.max(1, Math.round(num(pcs)) || 1),
       size,
-      grossWt: num(gross),
-      lessWt: num(less),
+      grossWt: num(netIn),
+      lessWt: 0,
       purity: num(purity),
       labourType,
       labour: num(labour),
-      stoneCharge: num(stone),
+      stoneCharge: num(i.stoneCharge ?? 0),
       supplier,
       purchaseDate: pDate || null,
       purchaseBillNo: pBill,
@@ -178,10 +213,11 @@ export function ItemForm(p: Props) {
 
   function validate(): string | null {
     if (!category.trim()) return t("Choose the item.", "आइटम चुनें।");
-    // MRP goods may be counted by pieces only
-    const byPieces = type === "mrp" && num(gross) === 0;
-    if (!byPieces && num(gross) <= 0) return t("Enter the gross weight.", "ग्रॉस वज़न डालें।");
-    if (!byPieces && net <= 0) return t("Net weight must be more than 0.", "नेट वज़न 0 से ज़्यादा होना चाहिए।");
+    if (isMrp) {
+      if (num(mrpSale) <= 0) return t("Enter the sale price (MRP).", "बिक्री कीमत (MRP) डालें।");
+      return null;
+    }
+    if (num(netIn) <= 0) return t("Enter the net weight.", "नेट वज़न डालें।");
     if (num(purity) <= 0 || num(purity) > 100) return t("Enter a valid purity %.", "टंच % सही डालें।");
     return null;
   }
@@ -203,9 +239,7 @@ export function ItemForm(p: Props) {
         setSuggestedTag(bumpTag(savedTag) ?? suggestedTag);
         setPcs("1");
         setSize("");
-        setGross("");
-        setLess("");
-        setStone("");
+        setNetIn("");
         setFixed("");
         setNote("");
         setPPrice("");
@@ -320,151 +354,148 @@ export function ItemForm(p: Props) {
           </div>
         </Card>
 
-        {/* weight + purity */}
-        <Card className="p-4 sm:p-5">
-          <SectionTitle>{t("Weight & purity", "वज़न और टंच")}</SectionTitle>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Field
-              label={t("Gross weight", "ग्रॉस वज़न")}
-              required={type !== "mrp"}
-              hint={num(pcs) > 1 ? t(`Total of all ${num(pcs)} pcs`, `सभी ${num(pcs)} पीस का कुल`) : type === "mrp" ? t("0 = count by pieces", "0 = पीस से गिनें") : undefined}
-            >
-              <AffixInput suffix="g" inputMode="decimal" value={gross} onChange={(e) => setGross(dec(e.target.value))} placeholder="0.000" />
-            </Field>
-            <Field label={t("Less: stones/thread", "कम करें: नग/धागा")} hint={t("Stones, thread, lac, meena", "पत्थर, धागा, लाख, मीना")}>
-              <AffixInput suffix="g" inputMode="decimal" value={less} onChange={(e) => setLess(dec(e.target.value))} placeholder="0.000" />
-            </Field>
-            <Field label={t("Net weight", "नेट वज़न")} className="col-span-2 sm:col-span-1">
-              <div className="num flex h-11 items-center justify-between rounded-xl border border-line bg-surface-2 px-3.5 text-[15px] font-semibold">
-                {net.toFixed(3)} <span className="text-[13px] font-normal text-muted">g</span>
-              </div>
-            </Field>
-          </div>
-          <div className="mt-4">
-            <div className="mb-1.5 text-[13px] font-medium text-ink-2">{t("Purity (tunch) %", "टंच %")}</div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {PURITY_PRESETS.map((pp) => (
-                <Chip key={pp} active={num(purity) === pp} onClick={() => setPurity(String(pp))}>
-                  {pp}
-                </Chip>
-              ))}
-              <div className="w-28">
-                <AffixInput suffix="%" inputMode="decimal" value={purity} onChange={(e) => setPurity(dec(e.target.value))} className="h-9 text-[14px]" />
-              </div>
-            </div>
-            <div className="mt-3 inline-flex items-center gap-2 rounded-xl bg-gold-50 px-3 py-2 text-[13.5px] text-ink-2 ring-1 ring-gold/20">
-              {t("Fine", "फाइन")} <span className="num font-semibold text-ink">{grams(fine)}</span>
-            </div>
-          </div>
-        </Card>
-
-        {/* labour */}
-        <Card className="p-4 sm:p-5">
-          <SectionTitle>{t("Labour & stones", "मज़दूरी और नग")}</SectionTitle>
-          <Segmented
-            value={labourType}
-            onChange={setLabourType}
-            options={[
-              { value: "per_gram", label: t("Per gram", "प्रति ग्राम") },
-              { value: "fixed", label: t("Fixed per piece", "फिक्स प्रति पीस") },
-            ]}
-          />
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            <Field
-              label={t("Labour ₹", "मज़दूरी ₹")}
-              hint={
-                labourType === "per_gram"
-                  ? `${t("net × rate", "नेट × दर")} = ${rs(sale.fixed ? 0 : num(labour) * net)}`
-                  : t("For the whole item", "पूरे आइटम की")
-              }
-            >
-              <AffixInput prefix="₹" suffix={labourType === "per_gram" ? "/g" : t("/pc", "/पीस")} inputMode="decimal" value={labour} onChange={(e) => setLabour(dec(e.target.value))} />
-            </Field>
-            <Field label={t("Stone / meena ₹", "नग / मीना ₹")} hint={t("Added to the sale price", "बिक्री कीमत में जुड़ेगा")}>
-              <AffixInput prefix="₹" inputMode="decimal" value={stone} onChange={(e) => setStone(dec(e.target.value))} />
-            </Field>
-          </div>
-        </Card>
-
-        {/* purchase (owner) */}
-        {p.isOwner ? (
+        {isMrp ? (
+          /* MRP: only what it cost and what it sells for */
           <Card className="p-4 sm:p-5">
-            <SectionTitle hint={t("Only the owner sees this", "सिर्फ़ मालिक को दिखता है")}>{t("Purchase", "खरीद")}</SectionTitle>
+            <SectionTitle>{t("Price", "कीमत")}</SectionTitle>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {p.isOwner && (
+                <Field label={t("Purchase price", "खरीद कीमत")} hint={t("₹ per piece", "₹ प्रति पीस")}>
+                  <AffixInput prefix="₹" suffix={t("/pc", "/पीस")} inputMode="decimal" value={mrpCost} onChange={(e) => setMrpCost(dec(e.target.value))} />
+                </Field>
+              )}
+              <Field label={t("Sale price (MRP)", "बिक्री कीमत (MRP)")} required hint={t("₹ per piece", "₹ प्रति पीस")}>
+                <AffixInput prefix="₹" suffix={t("/pc", "/पीस")} inputMode="decimal" value={mrpSale} onChange={(e) => setMrpSale(dec(e.target.value))} />
+              </Field>
               <Field label={t("Bought from", "कहाँ से खरीदा")} className="col-span-2 sm:col-span-1">
-                <Input list="supplier-list" value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder={t("Supplier / karigar", "सप्लायर / कारीगर")} />
+                <Input list="supplier-list" value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder={t("Supplier", "सप्लायर")} />
                 <datalist id="supplier-list">
                   {p.suppliers.map((x) => (
                     <option key={x} value={x} />
                   ))}
                 </datalist>
               </Field>
-              <Field label={t("Purchase date", "खरीद तारीख")}>
-                <Input type="date" value={pDate ?? ""} onChange={(e) => setPDate(e.target.value)} max={p.today} />
-              </Field>
-              <Field label={t("Purchase bill no.", "खरीद बिल नं.")}>
-                <Input value={pBill} onChange={(e) => setPBill(e.target.value)} />
-              </Field>
-              <Field label={t("Purchase rate", "खरीद का भाव")} hint={t("₹ per kg", "₹ प्रति किलो")}>
-                <AffixInput prefix="₹" suffix="/kg" inputMode="decimal" value={pRate} onChange={(e) => setPRate(dec(e.target.value))} />
-              </Field>
-              <Field label={t("Purchase labour", "खरीद मज़दूरी")}>
-                <AffixInput prefix="₹" suffix="/g" inputMode="decimal" value={pLabour} onChange={(e) => setPLabour(dec(e.target.value))} />
-              </Field>
-              <Field
-                label={t("Total cost", "कुल खरीद कीमत")}
-                hint={
-                  pPriceManual ? (
-                    <button type="button" className="inline-flex items-center gap-1 text-brand" onClick={() => setPPriceManual(false)}>
-                      <RotateCcw className="size-3" /> {t("Use formula", "फ़ॉर्मूला से")} ({autoCost != null ? rs(autoCost) : "—"})
-                    </button>
-                  ) : (
-                    t("Automatic · you can type the real bill amount", "अपने आप · असली बिल की रकम डाल सकते हैं")
-                  )
-                }
-              >
-                <AffixInput
-                  prefix="₹"
-                  inputMode="decimal"
-                  value={pPriceManual ? pPrice : autoCost != null ? String(autoCost) : ""}
-                  onChange={(e) => {
-                    setPPriceManual(true);
-                    setPPrice(dec(e.target.value));
-                  }}
-                  className={cn(!pPriceManual && "text-ink-2")}
-                />
-              </Field>
             </div>
           </Card>
         ) : (
-          <Card className="p-4 sm:p-5">
-            <SectionTitle>{t("Source", "कहाँ से आया")}</SectionTitle>
-            <Field label={t("Supplier / karigar", "सप्लायर / कारीगर")}>
-              <Input list="supplier-list" value={supplier} onChange={(e) => setSupplier(e.target.value)} />
-              <datalist id="supplier-list">
-                {p.suppliers.map((x) => (
-                  <option key={x} value={x} />
-                ))}
-              </datalist>
-            </Field>
-          </Card>
-        )}
+          <>
+            {/* weight, purity, labour */}
+            <Card className="p-4 sm:p-5">
+              <SectionTitle>{t("Weight & purity", "वज़न और टंच")}</SectionTitle>
+              <div className="grid grid-cols-2 gap-3">
+                <Field
+                  label={t("Net weight", "नेट वज़न")}
+                  required
+                  hint={pieces > 1 ? t(`Total of all ${pieces} pcs`, `सभी ${pieces} पीस का कुल`) : undefined}
+                >
+                  <AffixInput suffix="g" inputMode="decimal" value={netIn} onChange={(e) => setNetIn(dec(e.target.value))} placeholder="0.000" />
+                </Field>
+                <Field
+                  label={t("Labour (Sil+)", "मज़दूरी (Sil+)")}
+                  hint={t("Prints on the tag as Sil+", "टैग पर Sil+ में छपेगा")}
+                >
+                  <AffixInput prefix="₹" suffix={labourType === "per_gram" ? "/g" : t("/pc", "/पीस")} inputMode="decimal" value={labour} onChange={(e) => setLabour(dec(e.target.value))} />
+                </Field>
+              </div>
+              <div className="mt-4">
+                <div className="mb-1.5 text-[13px] font-medium text-ink-2">{t("Purity (tunch) %", "टंच %")}</div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {PURITY_PRESETS.map((pp) => (
+                    <Chip key={pp} active={num(purity) === pp} onClick={() => setPurity(String(pp))}>
+                      {pp}
+                    </Chip>
+                  ))}
+                  <div className="w-28">
+                    <AffixInput suffix="%" inputMode="decimal" value={purity} onChange={(e) => setPurity(dec(e.target.value))} className="h-9 text-[14px]" />
+                  </div>
+                </div>
+                <div className="mt-3 inline-flex items-center gap-2 rounded-xl bg-gold-50 px-3 py-2 text-[13.5px] text-ink-2 ring-1 ring-gold/20">
+                  {t("Fine", "फाइन")} <span className="num font-semibold text-ink">{grams(fine)}</span>
+                </div>
+              </div>
+            </Card>
 
-        {/* extra */}
-        <Card className="p-4 sm:p-5">
-          <SectionTitle>{t("More", "और")}</SectionTitle>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field
-              label={t("Fixed sale price ₹", "फिक्स बिक्री कीमत ₹")}
-              hint={t("If filled, used instead of the rate-based price (utensils, gifts)", "भरने पर भाव वाली कीमत की जगह यही लगेगी (बर्तन, गिफ़्ट)")}
-            >
-              <AffixInput prefix="₹" inputMode="decimal" value={fixed} onChange={(e) => setFixed(dec(e.target.value))} placeholder={t("Optional", "वैकल्पिक")} />
-            </Field>
-            <Field label={t("Note", "नोट")}>
-              <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className="min-h-11" />
-            </Field>
-          </div>
-        </Card>
+            {/* purchase (owner) */}
+            {p.isOwner ? (
+              <Card className="p-4 sm:p-5">
+                <SectionTitle hint={t("Only the owner sees this", "सिर्फ़ मालिक को दिखता है")}>{t("Purchase", "खरीद")}</SectionTitle>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <Field label={t("Bought from", "कहाँ से खरीदा")} className="col-span-2 sm:col-span-1">
+                    <Input list="supplier-list" value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder={t("Supplier / karigar", "सप्लायर / कारीगर")} />
+                    <datalist id="supplier-list">
+                      {p.suppliers.map((x) => (
+                        <option key={x} value={x} />
+                      ))}
+                    </datalist>
+                  </Field>
+                  <Field label={t("Purchase date", "खरीद तारीख")}>
+                    <Input type="date" value={pDate ?? ""} onChange={(e) => setPDate(e.target.value)} max={p.today} />
+                  </Field>
+                  <Field label={t("Purchase bill no.", "खरीद बिल नं.")}>
+                    <Input value={pBill} onChange={(e) => setPBill(e.target.value)} />
+                  </Field>
+                  <Field label={t("Purchase rate", "खरीद का भाव")} hint={t("₹ per kg", "₹ प्रति किलो")}>
+                    <AffixInput prefix="₹" suffix="/kg" inputMode="decimal" value={pRate} onChange={(e) => setPRate(dec(e.target.value))} />
+                  </Field>
+                  <Field label={t("Purchase labour", "खरीद मज़दूरी")}>
+                    <AffixInput prefix="₹" suffix="/g" inputMode="decimal" value={pLabour} onChange={(e) => setPLabour(dec(e.target.value))} />
+                  </Field>
+                  <Field
+                    label={t("Total cost", "कुल खरीद कीमत")}
+                    hint={
+                      pPriceManual ? (
+                        <button type="button" className="inline-flex items-center gap-1 text-brand" onClick={() => setPPriceManual(false)}>
+                          <RotateCcw className="size-3" /> {t("Use formula", "फ़ॉर्मूला से")} ({autoCost != null ? rs(autoCost) : "—"})
+                        </button>
+                      ) : (
+                        t("Automatic · you can type the real bill amount", "अपने आप · असली बिल की रकम डाल सकते हैं")
+                      )
+                    }
+                  >
+                    <AffixInput
+                      prefix="₹"
+                      inputMode="decimal"
+                      value={pPriceManual ? pPrice : autoCost != null ? String(autoCost) : ""}
+                      onChange={(e) => {
+                        setPPriceManual(true);
+                        setPPrice(dec(e.target.value));
+                      }}
+                      className={cn(!pPriceManual && "text-ink-2")}
+                    />
+                  </Field>
+                </div>
+              </Card>
+            ) : (
+              <Card className="p-4 sm:p-5">
+                <SectionTitle>{t("Source", "कहाँ से आया")}</SectionTitle>
+                <Field label={t("Supplier / karigar", "सप्लायर / कारीगर")}>
+                  <Input list="supplier-list" value={supplier} onChange={(e) => setSupplier(e.target.value)} />
+                  <datalist id="supplier-list">
+                    {p.suppliers.map((x) => (
+                      <option key={x} value={x} />
+                    ))}
+                  </datalist>
+                </Field>
+              </Card>
+            )}
+
+            {/* extra */}
+            <Card className="p-4 sm:p-5">
+              <SectionTitle>{t("More", "और")}</SectionTitle>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field
+                  label={t("Fixed sale price ₹", "फिक्स बिक्री कीमत ₹")}
+                  hint={t("If filled, used instead of the rate-based price (utensils, gifts)", "भरने पर भाव वाली कीमत की जगह यही लगेगी (बर्तन, गिफ़्ट)")}
+                >
+                  <AffixInput prefix="₹" inputMode="decimal" value={fixed} onChange={(e) => setFixed(dec(e.target.value))} placeholder={t("Optional", "वैकल्पिक")} />
+                </Field>
+                <Field label={t("Note", "नोट")}>
+                  <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className="min-h-11" />
+                </Field>
+              </div>
+            </Card>
+          </>
+        )}
       </div>
 
       {/* live panel */}
@@ -475,11 +506,15 @@ export function ItemForm(p: Props) {
             <div className="num text-[15px] font-semibold">{p.rateKg > 0 ? `${rs(p.rateKg)}/kg` : t("Rate not entered", "भाव नहीं डाला")}</div>
           </div>
           <div className="px-5 py-3">
-            <Row label={t("Net", "नेट")} value={grams(net)} muted />
-            <Row label={t("Fine", "फाइन")} value={grams(fine)} muted />
-            <Divider className="my-2" />
-            {sale.fixed ? (
-              <Row label={t("Fixed price", "फिक्स कीमत")} value={rs(sale.total)} />
+            {!isMrp && (
+              <>
+                <Row label={t("Net", "नेट")} value={grams(net)} muted />
+                <Row label={t("Fine", "फाइन")} value={grams(fine)} muted />
+                <Divider className="my-2" />
+              </>
+            )}
+            {sale.fixed || isMrp ? (
+              <Row label={isMrp ? t(`MRP × ${pieces} pcs`, `MRP × ${pieces} पीस`) : t("Fixed price", "फिक्स कीमत")} value={rs(sale.total)} />
             ) : (
               <>
                 <Row
@@ -487,7 +522,6 @@ export function ItemForm(p: Props) {
                   value={rs(sale.silver)}
                 />
                 <Row label={t("Labour", "मज़दूरी")} value={rs(sale.labour)} />
-                <Row label={t("Stone / meena", "नग / मीना")} value={rs(sale.stone)} />
               </>
             )}
             <div className="mt-2 flex items-baseline justify-between rounded-xl bg-brand-50 px-3 py-2.5">
@@ -507,7 +541,7 @@ export function ItemForm(p: Props) {
                 />
               </div>
             )}
-            {p.rateKg <= 0 && !sale.fixed && (
+            {p.rateKg <= 0 && !sale.fixed && !isMrp && (
               <p className="mt-2 rounded-lg bg-warn-50 px-3 py-2 text-[12.5px] text-warn">
                 {t("Set the silver rate in Reports → Rates to see the price.", "कीमत देखने के लिए रिपोर्ट → भाव में चाँदी भाव डालें।")}
               </p>
