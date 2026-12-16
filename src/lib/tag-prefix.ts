@@ -5,10 +5,13 @@
  */
 export const TYPE_TAG_PREFIX: Record<string, string> = {
   "925": "S-",
+  mrp: "M-",
   gifting: "G-",
   jhewar: "J-",
-  mrp: "M-",
-  gold: "AU-",
+  murti: "MT-",
+  bartan: "B-",
+  gold: "GF-",
+  coin: "C-",
 };
 
 export const tagPrefixFor = (type: string, fallback = "SG-") => TYPE_TAG_PREFIX[type] ?? fallback;

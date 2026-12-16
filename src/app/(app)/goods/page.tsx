@@ -1,3 +1,4 @@
+import { purityLabel } from "@/lib/calc";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, Gem, Plus, TriangleAlert, X } from "lucide-react";
@@ -8,7 +9,7 @@ import { billTypeLabel, isBillType } from "@/lib/billing";
 import { productLabel } from "@/lib/products";
 import { leftPcs, leftWt } from "@/lib/stock";
 import { makeT } from "@/lib/i18n";
-import { grams, pct, rs } from "@/lib/format";
+import { grams, rs } from "@/lib/format";
 import { requireUser } from "@/server/auth";
 import { itemTotals, listItems } from "@/server/items";
 import { stockSummary } from "@/server/stock";
@@ -208,7 +209,7 @@ export default async function GoodsPage({ searchParams }: PageProps<"/goods">) {
                           {it.name || "—"}
                           <span className="md:hidden">
                             {" "}
-                            · <span className="num">{it.tag}</span> · <span className="num">{grams(leftWt(it))}</span> · {pct(it.purity)}
+                            · <span className="num">{it.tag}</span> · <span className="num">{grams(leftWt(it))}</span> · {purityLabel(it.purity)}
                           </span>
                         </div>
                       </div>
@@ -218,7 +219,7 @@ export default async function GoodsPage({ searchParams }: PageProps<"/goods">) {
                       {grams(leftWt(it), false)}
                       {it.soldWt > 0 && <span className="block text-[11.5px] text-muted">{t(`of ${grams(it.netWt, false)}`, `${grams(it.netWt, false)} में से`)}</span>}
                     </span>
-                    <span className="num hidden text-right text-[14px] text-ink-2 md:block">{pct(it.purity)}</span>
+                    <span className="num hidden text-right text-[14px] text-ink-2 md:block">{purityLabel(it.purity)}</span>
                     <span className="num text-right">
                       <span className="block text-[15.5px] font-semibold text-ink">{rate.rateKg > 0 || price.fixed ? rs(price.total) : "—"}</span>
                       {price.fixed && <span className="text-[11px] text-gold">{t("Fixed", "फिक्स")}</span>}

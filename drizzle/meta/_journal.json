@@ -36,6 +36,13 @@
       "when": 1797241477891,
       "tag": "0004_price_code",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797396117538,
+      "tag": "0005_segments",
+      "breakpoints": true
     }
   ]
 }

@@ -10,6 +10,8 @@
  *  - Old silver = Weight × Tunch / 100 × R / 1000
  */
 
+import { labourPerGram } from "./billing";
+
 export type PricingBasis = "fine" | "net";
 export type LabourType = "per_gram" | "fixed";
 
@@ -87,12 +89,27 @@ export function purchasePrice(
   return rupee((w * num(input.purchaseRateKg)) / 1000 + num(input.netWt) * num(input.purchaseLabourG));
 }
 
-/** 92.5 stock is bought like it is sold: net weight × (rate + labour) */
+/** stock sold by weight is priced, and bought, on net weight: net × (bhav + making) */
 export function purchaseBasis(type: string | undefined, basis: PricingBasis): PricingBasis {
-  return type === "925" ? "net" : basis;
+  return labourPerGram(type) ? "net" : basis;
 }
 
-export const PURITY_PRESETS = [99.9, 92.5, 90, 80, 75, 70, 60] as const;
+/** the shop's purity choices (a label only: price is on net weight). Ranges are kept as their middle value. */
+export const PURITY_OPTIONS = [
+  { value: 92.5, label: "92.5" },
+  { value: 99.9, label: "999" },
+  { value: 65, label: "60–70" },
+  { value: 75, label: "70–80" },
+  { value: 85, label: "80–90" },
+  { value: 95, label: "90–100" },
+] as const;
+export const PURITY_PRESETS = PURITY_OPTIONS.map((o) => o.value);
+
+/** how a purity is shown: 92.5, 999, or its range ("60–70") */
+export function purityLabel(p: number | null | undefined): string {
+  const v = num(p);
+  return PURITY_OPTIONS.find((o) => o.value === v)?.label ?? `${v}`;
+}
 
 /** ₹/kg → ₹/g, shown next to the rate */
 export function perGram(rateKg: number): number {

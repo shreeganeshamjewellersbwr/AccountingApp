@@ -50,7 +50,7 @@ export default async function NewItemPage({ searchParams }: PageProps<"/goods/ne
     : {
         type: typeof sp.type === "string" ? sp.type : undefined,
         category: typeof sp.item === "string" ? sp.item.slice(0, 80) : undefined,
-        ...(sp.type === "925" ? { purity: 92.5 } : {}),
+        ...(sp.type === "925" ? { purity: 92.5 } : sp.type === "murti" || sp.type === "coin" ? { purity: 99.9 } : {}),
       };
 
   return (

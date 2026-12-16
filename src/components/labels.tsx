@@ -1,5 +1,7 @@
 "use client";
 
+import { purityLabel } from "@/lib/calc";
+import { isMrpItem } from "@/lib/billing";
 import { useEffect, useRef, useState } from "react";
 import JsBarcode from "jsbarcode";
 import QRCode from "qrcode";
@@ -101,7 +103,7 @@ function labelText(item: LabelItem, fields: LabelField[], lang: "en" | "hi", pri
   if (on.has("weight")) bits.push(`N ${g3(item.netWt)}g`);
   if (on.has("gross")) bits.push(`G ${g3(item.grossWt)}g`);
   if (on.has("pcs") && item.pcs > 1) bits.push(`${item.pcs} ${tr("pcs", "पीस")}`);
-  if (on.has("purity")) bits.push(`${item.purity}%`);
+  if (on.has("purity")) bits.push(purityLabel(item.purity));
   if (on.has("labour") && item.labour > 0) bits.push(`${tr("L", "म")} ₹${item.labour}${item.labourType === "fixed" ? "" : "/g"}`);
   if (on.has("price") && item.fixedSalePrice) bits.push(`₹${inr(item.fixedSalePrice)}`);
   if (on.has("supplier") && item.supplier) bits.push(item.supplier);
@@ -186,7 +188,7 @@ export function Label({
     // silver rate + labour, written the shop's way: "Sil+ 25"
     const labour = `Sil+ ${item.labour}`;
     // MRP goods: price per piece instead of purity / labour / weight
-    const isMrp = item.type === "mrp";
+    const isMrp = isMrpItem(item);
     const perPc = (v: number | null | undefined) => (v != null && v > 0 ? Math.round(v / Math.max(1, item.pcs)) : null);
     const mrp = perPc(item.fixedSalePrice);
     const mrpCost = perPc(item.purchasePrice);
@@ -226,7 +228,7 @@ export function Label({
             ) : (
               <>
                 <div className="truncate">
-                  {tr("Purity", "टंच")} {item.purity}%
+                  {tr("Purity", "टंच")} {purityLabel(item.purity)}
                 </div>
                 <div className="truncate">{labour}</div>
                 <div className="truncate">

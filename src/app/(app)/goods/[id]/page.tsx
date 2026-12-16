@@ -1,10 +1,11 @@
+import { purityLabel } from "@/lib/calc";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Gem } from "lucide-react";
 import { Badge, Card, CardHeader, Divider, Row } from "@/components/ui";
 import { salePrice } from "@/lib/calc";
-import { fmtDate, fmtDateTime, grams, pct, rs } from "@/lib/format";
+import { fmtDate, fmtDateTime, grams, rs } from "@/lib/format";
 import { requireUser } from "@/server/auth";
 import { billTypeLabel } from "@/lib/billing";
 import { productLabel } from "@/lib/products";
@@ -133,7 +134,7 @@ export default async function ItemPage({ params }: PageProps<"/goods/[id]">) {
                     <Row label={t("Left", "बचा")} value={`${grams(left)} · ${leftPcs(item)} ${t("pcs", "पीस")}`} strong />
                   </>
                 )}
-                <Row label={t("Purity", "टंच")} value={pct(item.purity)} />
+                <Row label={t("Purity", "टंच")} value={purityLabel(item.purity)} />
                 <Row label={t("Fine", "फाइन")} value={grams(item.fineWt)} strong />
               </div>
               <div>

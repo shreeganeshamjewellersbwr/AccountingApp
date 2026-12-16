@@ -1,3 +1,4 @@
+import { labourPerGram } from "@/lib/billing";
 import "server-only";
 import { asc, sql } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -57,9 +58,9 @@ export async function stockLevels(): Promise<Record<string, StockLevel>> {
   );
 }
 
-/** the labour a bill line of this item starts with: per gram on 92.5, per piece otherwise (null when it can't be known yet) */
+/** the labour a bill line of this item starts with: making per gram on weight segments, per piece otherwise (null when it can't be known yet) */
 function labourFor(r: StockRow): number | null {
   if (r.labour == null || r.labour <= 0) return null;
-  if (r.type === "925") return r.labourType === "fixed" ? null : r.labour;
+  if (labourPerGram(r.type) && r.weighed) return r.labourType === "fixed" ? null : r.labour;
   return r.labourType === "fixed" ? Math.round(r.labour / Math.max(1, r.pcsOfThat ?? 1)) : null;
 }

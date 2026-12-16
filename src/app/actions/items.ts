@@ -7,7 +7,7 @@ import { getDb } from "@/db";
 import { items, settings } from "@/db/schema";
 import { purchaseBasis, purchasePrice, weights } from "@/lib/calc";
 import { isYmd } from "@/lib/dates";
-import { BILL_TYPE_IDS } from "@/lib/billing";
+import { BILL_TYPE_IDS, isStockType, priceMode } from "@/lib/billing";
 import { PRESET_PRODUCTS } from "@/lib/products";
 import { makeT, type T } from "@/lib/i18n";
 import { errorMessage, type ActionResult } from "@/lib/result";
@@ -59,8 +59,11 @@ type Tx = Parameters<Parameters<Awaited<ReturnType<typeof getDb>>["transaction"]
 /** the database values for one entry; purchase details only from the owner */
 function entryValues(v: ItemInput, isOwner: boolean, basis: ReturnType<typeof basisOf>, t: T) {
   const { net, fine } = weights(v.grossWt, v.lessWt, v.purity);
-  // MRP goods may be counted by pieces only; everything else needs a weight
-  if (net <= 0 && !(v.type === "mrp" && v.grossWt === 0)) throw new Error(t("Enter the net weight.", "नेट वज़न डालें।"));
+  // repairing / other is only typed on bills, never kept as stock
+  if (!isStockType(v.type)) throw new Error(t("Repairing / other is typed on the bill, not added to stock.", "रिपेयरिंग / अन्य बिल पर लिखें, स्टॉक में नहीं।"));
+  // MRP goods (and a 999 murti sold at MRP) may be counted by pieces only; everything else needs a weight
+  const byPiece = ["mrp", "either"].includes(priceMode(v.type)) && v.grossWt === 0;
+  if (net <= 0 && !byPiece) throw new Error(t("Enter the net weight.", "नेट वज़न डालें।"));
 
   const purchase = isOwner
     ? (() => {

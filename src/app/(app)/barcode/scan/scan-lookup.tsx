@@ -1,5 +1,6 @@
 "use client";
 
+import { purityLabel } from "@/lib/calc";
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,7 +13,7 @@ import { Badge, Button, ButtonLink, Card, Input, Row } from "@/components/ui";
 import { catLabel } from "@/lib/categories";
 import { addLineToDraft, draftLineFromItem } from "@/lib/bill-draft";
 import { salePrice, type PricingBasis } from "@/lib/calc";
-import { grams, pct, rs } from "@/lib/format";
+import { grams, rs } from "@/lib/format";
 
 type Found = {
   id: number;
@@ -126,7 +127,7 @@ export function ScanLookup({ rateKg, basis }: { rateKg: number; basis: PricingBa
                   {found.name && <span className="text-ink-2"> · {found.name}</span>}
                 </div>
                 <div className="num text-[13px] text-muted">
-                  {t("Net", "नेट")} {grams(found.netWt)} · {pct(found.purity)} · {t("Fine", "फाइन")} {grams(found.fineWt)}
+                  {t("Net", "नेट")} {grams(found.netWt)} · {purityLabel(found.purity)} · {t("Fine", "फाइन")} {grams(found.fineWt)}
                 </div>
               </div>
             </div>

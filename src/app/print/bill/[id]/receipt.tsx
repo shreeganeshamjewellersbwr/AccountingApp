@@ -150,7 +150,7 @@ export function Receipt({
                   <span className="whitespace-nowrap">{money(l.amount)}</span>
                 </div>
                 <div className="pl-[1.2em]">
-                  {l.type === "mrp" || l.weight <= 0
+                  {l.weight <= 0
                     ? `${l.qty} × ${money(l.labour)}`
                     : `${l.qty > 1 ? `${l.qty} × ` : ""}${g3(l.weight)} g @ ₹${l.rate.toLocaleString("en-IN")}/g` +
                       (l.labour ? ` + ${perGram ? `₹${l.labour}/g` : money(l.labour)}` : "")}

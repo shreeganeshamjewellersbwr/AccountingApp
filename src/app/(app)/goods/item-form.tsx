@@ -10,8 +10,9 @@ import { Chip } from "@/components/client-ui";
 import { ProductPicker } from "@/components/product-picker";
 import { useLang, useT } from "@/components/lang";
 import { AffixInput, Button, Card, Field, Input, Row, Textarea, cn } from "@/components/ui";
-import { PURITY_PRESETS, num, purchaseBasis, purchasePrice, salePrice, weights, type PricingBasis } from "@/lib/calc";
-import { BILL_TYPES, type BillType } from "@/lib/billing";
+import { PURITY_OPTIONS, num, purchaseBasis, purchasePrice, salePrice, weights, type PricingBasis } from "@/lib/calc";
+import { STOCK_TYPES, isMrpItem, priceMode, type BillType } from "@/lib/billing";
+import { coinGrams } from "@/lib/products";
 import { grams, rs } from "@/lib/format";
 import { compressPhoto } from "@/lib/image-client";
 
@@ -70,7 +71,9 @@ export function ItemForm(p: Props) {
   const i = p.initial;
   const [pending, start] = useTransition();
   const [uploading, setUploading] = useState(false);
-  const [type, setType] = useState<BillType>(BILL_TYPES.some((b) => b.id === i.type) ? (i.type as BillType) : "925");
+  const [type, setType] = useState<BillType>(STOCK_TYPES.some((b) => b.id === i.type) ? (i.type as BillType) : "925");
+  // 999 murti: sold at a price per piece (MRP) or by weight, chosen per item
+  const [murtiMrp, setMurtiMrp] = useState(p.mode === "edit" && i.type === "murti" && isMrpItem({ type: "murti", netWt: (i.grossWt ?? 0) - (i.lessWt ?? 0) }));
   const [category, setCategory] = useState(i.category ?? "");
   const [extra, setExtra] = useState(p.extraProducts);
   const [name, setName] = useState(i.name ?? "");
@@ -106,7 +109,8 @@ export function ItemForm(p: Props) {
   const galRef = useRef<HTMLInputElement>(null);
 
   /* live calculation */
-  const isMrp = type === "mrp";
+  const mode = priceMode(type);
+  const isMrp = mode === "mrp" || (mode === "either" && murtiMrp);
   const pieces = Math.max(1, Math.round(num(pcs)) || 1);
   const { net, fine } = isMrp ? { net: 0, fine: 0 } : weights(num(netIn), 0, num(purity));
   const mrpTotal = num(mrpSale) * pieces;
@@ -135,8 +139,16 @@ export function ItemForm(p: Props) {
     if (next === type) return;
     setType(next);
     setCategory("");
-    // 92.5 stock is 92.5 % pure
+    // 92.5 stock is 92.5 % pure; murti and coins are 999
     if (next === "925") setPurity("92.5");
+    if (next === "murti" || next === "coin") setPurity("99.9");
+  }
+
+  /** a coin's weight is in its name ("Coin 10 g"): fill the net weight for the pieces */
+  function pickProduct(name: string) {
+    setCategory(name);
+    const g = type === "coin" ? coinGrams(name) : null;
+    if (g) setNetIn(String(Math.round(g * pieces * 1000) / 1000));
   }
 
   async function onPhoto(file: File | undefined) {
@@ -322,17 +334,28 @@ export function ItemForm(p: Props) {
             <div className="min-w-0 flex-1">
               <SectionTitle required>{t("Type", "प्रकार")}</SectionTitle>
               <div role="radiogroup" aria-label={t("Type", "प्रकार")} className="mb-3 flex flex-wrap gap-1.5">
-                {BILL_TYPES.map((b) => (
+                {STOCK_TYPES.map((b) => (
                   <Chip key={b.id} active={b.id === type} onClick={() => pickType(b.id)}>
                     {b[lang]}
                   </Chip>
                 ))}
               </div>
+              {mode === "either" && (
+                <div role="radiogroup" aria-label={t("Sold by", "कैसे बिकेगा")} className="mb-3 flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-[13px] font-medium text-ink-2">{t("Sold by", "कैसे बिकेगा")}:</span>
+                  <Chip active={!murtiMrp} onClick={() => setMurtiMrp(false)}>
+                    {t("Weight (bhav + making)", "वज़न (भाव + मेकिंग)")}
+                  </Chip>
+                  <Chip active={murtiMrp} onClick={() => setMurtiMrp(true)}>
+                    {t("MRP (price per piece)", "MRP (प्रति पीस कीमत)")}
+                  </Chip>
+                </div>
+              )}
               <ProductPicker
                 type={type}
                 value={category}
                 extra={extra[type] ?? []}
-                onChange={setCategory}
+                onChange={pickProduct}
                 onAdded={(ty, n) => setExtra((x) => ({ ...x, [ty]: [...(x[ty] ?? []), n] }))}
                 label={t("Item", "आइटम")}
               />
@@ -401,27 +424,24 @@ export function ItemForm(p: Props) {
                   <AffixInput suffix="g" inputMode="decimal" value={netIn} onChange={(e) => setNetIn(dec(e.target.value))} placeholder="0.000" />
                 </Field>
                 <Field
-                  label={t("Labour (Sil+)", "मज़दूरी (Sil+)")}
-                  hint={t("Prints on the tag as Sil+", "टैग पर Sil+ में छपेगा")}
+                  label={type === "925" ? t("Labour (Sil+)", "मज़दूरी (Sil+)") : t("Making charge", "मेकिंग चार्ज")}
+                  hint={t("Sale = (bhav + this) × weight · prints as Sil+", "बिक्री = (भाव + यह) × वज़न · टैग पर Sil+")}
                 >
                   <AffixInput prefix="₹" suffix={labourType === "per_gram" ? "/g" : t("/pc", "/पीस")} inputMode="decimal" value={labour} onChange={(e) => setLabour(dec(e.target.value))} />
                 </Field>
               </div>
               <div className="mt-4">
-                <div className="mb-1.5 text-[13px] font-medium text-ink-2">{t("Purity (tunch) %", "टंच %")}</div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {PURITY_PRESETS.map((pp) => (
-                    <Chip key={pp} active={num(purity) === pp} onClick={() => setPurity(String(pp))}>
-                      {pp}
+                <div className="mb-1.5 text-[13px] font-medium text-ink-2">{t("Purity (tunch)", "टंच")}</div>
+                <div role="radiogroup" aria-label={t("Purity", "टंच")} className="flex flex-wrap items-center gap-1.5">
+                  {PURITY_OPTIONS.map((o) => (
+                    <Chip key={o.value} active={num(purity) === o.value} onClick={() => setPurity(String(o.value))}>
+                      {o.label}
                     </Chip>
                   ))}
-                  <div className="w-28">
-                    <AffixInput suffix="%" inputMode="decimal" value={purity} onChange={(e) => setPurity(dec(e.target.value))} className="h-9 text-[14px]" />
-                  </div>
+                  {/* an older entry with another purity keeps it */}
+                  {!PURITY_OPTIONS.some((o) => o.value === num(purity)) && num(purity) > 0 && <Chip active>{purity}</Chip>}
                 </div>
-                <div className="mt-3 inline-flex items-center gap-2 rounded-xl bg-gold-50 px-3 py-2 text-[13.5px] text-ink-2 ring-1 ring-gold/20">
-                  {t("Fine", "फाइन")} <span className="num font-semibold text-ink">{grams(fine)}</span>
-                </div>
+                <p className="mt-2 text-[12.5px] text-muted">{t("Shown on the tag and bill; the price is on net weight.", "टैग और बिल पर दिखेगा; कीमत नेट वज़न पर है।")}</p>
               </div>
             </Card>
 

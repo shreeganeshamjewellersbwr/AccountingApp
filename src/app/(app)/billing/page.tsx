@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/ui";
 import { requireUser } from "@/server/auth";
 import { makeT } from "@/lib/i18n";
 import { todayIST } from "@/lib/dates";
-import { isBillType } from "@/lib/billing";
+import { isBillType, labourPerGram } from "@/lib/billing";
 import { lineNeed, stockKey } from "@/lib/stock";
 import { loadRate, loadSettings } from "@/server/settings";
 import { shopProducts } from "@/server/products";
@@ -16,6 +16,14 @@ import { BILLING_NAV } from "./nav";
 export const metadata: Metadata = { title: "Billing" };
 
 const s = (n: number) => (n ? String(n) : "");
+
+/** bills made before Zewar etc. charged making per gram kept labour per piece: turn it into ₹/g for the editor */
+function labourOnLine(l: { type: string; qty: number; weight: number; rate: number; labour: number; gross: number }) {
+  if (!labourPerGram(l.type) || l.weight <= 0 || l.qty <= 0) return l.labour;
+  if (Math.round(l.qty * l.weight * (l.rate + l.labour)) === l.gross) return l.labour;
+  const metal = Math.round(l.qty * l.weight * l.rate);
+  return Math.round(((l.gross - metal) / (l.qty * l.weight)) * 100) / 100;
+}
 
 export default async function BillingPage({ searchParams }: PageProps<"/billing">) {
   const sp = await searchParams;
@@ -51,7 +59,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
           qty: String(l.qty),
           weight: s(l.weight),
           rate: s(l.rate),
-          labour: s(l.labour),
+          labour: s(labourOnLine(l)),
           discount: s(l.discount),
           itemId: l.itemId,
           tag: l.tag,

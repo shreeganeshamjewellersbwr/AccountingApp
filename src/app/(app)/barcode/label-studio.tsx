@@ -1,5 +1,6 @@
 "use client";
 
+import { purityLabel } from "@/lib/calc";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCheck, Lock, Printer, Search } from "lucide-react";
@@ -12,7 +13,7 @@ import { Badge, Button, Card, EmptyState, Input, cn } from "@/components/ui";
 import { billTypeLabel } from "@/lib/billing";
 import { productLabel } from "@/lib/products";
 import type { Lang } from "@/lib/i18n";
-import { grams, pct } from "@/lib/format";
+import { grams } from "@/lib/format";
 
 export type StudioItem = LabelItem & { labelPrintedAt: string | null };
 
@@ -150,7 +151,7 @@ export function LabelStudio({
                         {it.name && <span className="text-ink-2"> · {it.name}</span>}
                       </div>
                       <div className="num text-[12.5px] text-muted">
-                        {it.tag} · {grams(it.netWt)} · {pct(it.purity)}
+                        {it.tag} · {grams(it.netWt)} · {purityLabel(it.purity)}
                       </div>
                     </div>
                     {it.labelPrintedAt ? <Badge tone="silver">{tr("Printed", "छपा")}</Badge> : <Badge tone="warn">{tr("New", "नया")}</Badge>}

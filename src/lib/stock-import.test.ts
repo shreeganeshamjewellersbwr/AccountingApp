@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateFrom, parseCsv, sheetToRows, templateCsv, typeFromText } from "./stock-import";
+import { dateFrom, parseCsv, purityFrom, sheetToRows, templateCsv, typeFromText } from "./stock-import";
 
 describe("stock import", () => {
   it("reads the template back", () => {
@@ -20,14 +20,22 @@ describe("stock import", () => {
     const { rows, errors } = sheetToRows([["Type", "Item", "Net Weight"], ["Plastic", "Kada", 5], ["92.5", "Kada", ""], ["MRP", "Cup", ""]]);
     expect(rows).toHaveLength(0);
     expect(errors).toEqual([
-      'Row 2: type "Plastic" is not 92.5, Gifting, Jhewar, MRP or Gold',
+      'Row 2: type "Plastic" is not one of the segments (92.5, MRP Jewellery, Gifting, Zewar, 999 Murti, Bartan, Gold Foil, Silver Coin)',
       "Row 3: Net Weight is empty",
-      "Row 4: MRP row needs a Sale Price",
+      "Row 4: this row is sold at MRP: it needs a Sale Price",
     ]);
   });
   it("knows the types and dates", () => {
     expect(typeFromText("Zewar")).toBe("jhewar");
-    expect(typeFromText("German Silver")).toBe("mrp");
+    expect(typeFromText("German Silver")).toBe("gifting");
+    expect(typeFromText("MRP Jewellery")).toBe("mrp");
+    expect(typeFromText("999 Murti")).toBe("murti");
+    expect(typeFromText("Bartan")).toBe("bartan");
+    expect(typeFromText("Gold Foil")).toBe("gold");
+    expect(typeFromText("Silver Coin")).toBe("coin");
+    expect(purityFrom("60-70")).toBe(65);
+    expect(purityFrom("999")).toBe(99.9);
+    expect(purityFrom("92.5")).toBe(92.5);
     expect(dateFrom("5/1/26")).toBe("2026-01-05");
     expect(dateFrom(new Date("2026-03-02T00:00:00Z"))).toBe("2026-03-02");
   });

@@ -2,6 +2,7 @@
  * Bulk "add stock" from an Excel (.xlsx) or CSV sheet. The first row holds the column
  * names (the template's names; a few common other spellings are accepted too).
  */
+import { priceMode } from "./billing";
 import type { BillType } from "./billing";
 
 export type ImportField =
@@ -43,10 +44,11 @@ export const IMPORT_COLUMNS: { field: ImportField; names: string[]; example: str
 ];
 
 export const TEMPLATE_NOTES = [
-  "Type: 92.5, Gifting, Jhewar, MRP or Gold",
-  "Net Weight in grams (total of all pieces); Labour = sale labour ₹ per gram (prints as Sil+)",
+  "Type: 92.5, MRP Jewellery, Gifting, Zewar, 999 Murti, Bartan, Gold Foil or Silver Coin",
+  "Net Weight in grams (total of all pieces); Labour = making ₹ per gram, sale = (bhav + making) × weight (prints as Sil+)",
+  "Purity: 92.5, 999, 60-70, 70-80, 80-90 or 90-100",
   "Purchase Rate and Purchase Labour = ₹ per gram (a per-kg rate like 152000 also works); leave Purchase Price empty to work it out",
-  "MRP rows: fill Pcs, Purchase Price and Sale Price (both ₹ per piece); weight not needed",
+  "MRP Jewellery, Gifting and Gold Foil rows (and a 999 Murti sold at MRP): fill Pcs, Purchase Price and Sale Price (both ₹ per piece); weight not needed",
   "Tag empty = next tag number automatically",
 ];
 
@@ -58,11 +60,27 @@ for (const c of IMPORT_COLUMNS) for (const n of c.names) NAME_TO_FIELD.set(key(n
 export function typeFromText(v: string): BillType | null {
   const k = key(v);
   if (k === "" || k === "925" || k === "sterling" || k === "925sterling" || k === "silver925") return "925";
-  if (k.startsWith("gift")) return "gifting";
-  if (k === "jhewar" || k === "jewar" || k === "zewar" || k === "jewellery" || k === "jewelry") return "jhewar";
-  if (k === "mrp" || k === "germansilver") return "mrp";
-  if (k === "gold") return "gold";
+  if (k.startsWith("gift") || k === "germansilver" || k === "frame" || k === "frames") return "gifting";
+  if (k === "jhewar" || k === "jewar" || k === "zewar" || k === "zewarjewellery") return "jhewar";
+  if (k.startsWith("mrp")) return "mrp";
+  if (k.includes("murti") || k === "999" || k === "999murti") return "murti";
+  if (k.startsWith("bartan") || k.startsWith("bartun")) return "bartan";
+  if (k.startsWith("gold")) return "gold";
+  if (k.includes("coin")) return "coin";
   return null;
+}
+
+/** "92.5", "999", "60-70" (a range is kept as its middle) or a plain % */
+export function purityFrom(v: string): number | null {
+  const s = v.replace(/%/g, "").trim();
+  if (!s) return null;
+  const range = s.match(/^(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)$/i);
+  if (range) return (Number(range[1]) + Number(range[2])) / 2;
+  const n = Number(s);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  if (n === 999) return 99.9;
+  if (n === 925) return 92.5;
+  return n;
 }
 
 type Cell = string | number | boolean | Date | null | undefined;
@@ -184,7 +202,7 @@ export function sheetToRows(table: Cell[][]): ImportResult {
 
     const type = typeFromText(text(get("type")));
     if (!type) {
-      bad(`type "${text(get("type"))}" is not 92.5, Gifting, Jhewar, MRP or Gold`);
+      bad(`type "${text(get("type"))}" is not one of the segments (92.5, MRP Jewellery, Gifting, Zewar, 999 Murti, Bartan, Gold Foil, Silver Coin)`);
       continue;
     }
     const category = text(get("item"));
@@ -195,7 +213,7 @@ export function sheetToRows(table: Cell[][]): ImportResult {
     const nums: Record<"pcs" | "net" | "purity" | "labour" | "prate" | "plabour" | "pprice" | "sale", number | null> = {
       pcs: numberFrom(get("pcs")),
       net: numberFrom(get("net")),
-      purity: numberFrom(get("purity")),
+      purity: purityFrom(text(get("purity"))),
       labour: numberFrom(get("labour")),
       prate: numberFrom(get("prate")),
       plabour: numberFrom(get("plabour")),
@@ -234,10 +252,11 @@ export function sheetToRows(table: Cell[][]): ImportResult {
       note: text(get("note")),
     };
 
-    if (type === "mrp") {
+    // MRP segments, and a 999 murti given a sale price but no weight, are counted by pieces
+    if (priceMode(type) === "mrp" || (priceMode(type) === "either" && !(nums.net && nums.net > 0) && nums.sale)) {
       // prices per piece; counted by pieces
       if (!nums.sale || nums.sale <= 0) {
-        bad("MRP row needs a Sale Price");
+        bad("this row is sold at MRP: it needs a Sale Price");
         continue;
       }
       const total = r2(nums.sale * pcs);
@@ -261,7 +280,7 @@ export function sheetToRows(table: Cell[][]): ImportResult {
       bad("Net Weight is empty");
       continue;
     }
-    const purity = nums.purity ?? (type === "925" ? 92.5 : null);
+    const purity = nums.purity ?? (type === "925" ? 92.5 : type === "murti" || type === "coin" ? 99.9 : null);
     if (!purity || purity > 100) {
       bad("Purity is empty or over 100");
       continue;

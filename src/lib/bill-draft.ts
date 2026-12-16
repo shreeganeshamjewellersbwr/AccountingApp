@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { isBillType, type BillType } from "./billing";
+import { isBillType, labourPerGram, type BillType } from "./billing";
 
 /**
  * The bill being typed at the counter. Kept in memory while the app is open, so
@@ -120,16 +120,17 @@ export function draftLineFromItem(it: {
   labour: number;
 }): DraftLine {
   const type: BillType = isBillType(it.type) ? it.type : Number(it.purity) === 92.5 ? "925" : "jhewar";
+  const fixed = it.labourType === "fixed";
   const pcsLeft = Math.max(1, it.pcs - (it.soldPcs ?? 0));
   const wtLeft = Math.max(0, it.netWt - (it.soldWt ?? 0));
   const perPc = wtLeft / pcsLeft;
-  // 92.5 bills take labour per gram; other types per piece
+  // weight segments take making per gram; MRP pieces their price per piece
   const labour =
-    type === "925"
-      ? it.labourType === "fixed"
-        ? it.netWt > 0 ? Math.round((it.labour / it.netWt) * 100) / 100 : 0
+    labourPerGram(type) && perPc > 0
+      ? fixed
+        ? Math.round((it.labour / it.netWt) * 100) / 100
         : it.labour
-      : Math.round(it.labourType === "fixed" ? it.labour / Math.max(1, it.pcs) : it.labour * perPc);
+      : Math.round(fixed ? it.labour / Math.max(1, it.pcs) : it.labour * perPc);
   return {
     ...blankLine(type),
     product: it.category || it.name,

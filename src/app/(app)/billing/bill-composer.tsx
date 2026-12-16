@@ -10,7 +10,7 @@ import { Dialog } from "@/components/client-ui";
 import { ScannerDialog } from "@/components/scanner-dialog";
 import { useLang, useT } from "@/components/lang";
 import { AffixInput, Button, Card, Divider, Field, Input, StepTitle, cn } from "@/components/ui";
-import { BILL_TYPES, billTotals, labourPerGram, lineCalc, type BillType } from "@/lib/billing";
+import { BILL_TYPES, billTotals, isStockType, lineCalc, priceMode, soldByWeight, type BillType } from "@/lib/billing";
 import { addLineToDraft, blankLine, clearDraft, draftLineFromItem, updateDraft, useDraft, type Draft, type DraftLine } from "@/lib/bill-draft";
 import { ProductPicker } from "@/components/product-picker";
 import { fmtDate, grams, rs } from "@/lib/format";
@@ -81,7 +81,7 @@ export function BillComposer({
     needs.set(k, { wt: prev.wt + n.wt, pcs: prev.pcs + n.pcs });
   }
   function shortOf(l: DraftLine): StockShort | null {
-    if (!l.product.trim()) return null;
+    if (!l.product.trim() || !isStockType(l.type)) return null;
     const k = stockKey(l.type, l.product);
     const need = needs.get(k)!;
     const have = stock[k];
@@ -123,8 +123,12 @@ export function BillComposer({
       const n = lines.length > 1 ? t(`Line ${i + 1}: `, `लाइन ${i + 1}: `) : "";
       if (!l.product.trim()) return n + t("choose the product.", "प्रोडक्ट चुनें।");
       if (num(l.qty) < 1) return n + t("enter the quantity.", "मात्रा डालें।");
-      if (num(l.weight) <= 0 && l.type !== "mrp") return n + t("enter the weight.", "वज़न डालें।");
-      if (num(l.rate) <= 0 && l.type !== "mrp") return n + t("enter the rate.", "भाव डालें।");
+      const m = priceMode(l.type);
+      if (num(l.weight) <= 0 && m === "weight") return n + t("enter the weight.", "वज़न डालें।");
+      if (num(l.rate) <= 0 && soldByWeight(l.type, num(l.weight))) return n + t("enter the rate (bhav).", "भाव डालें।");
+      if (num(l.labour) <= 0 && !soldByWeight(l.type, num(l.weight))) {
+        return n + (m === "amount" ? t("enter the amount.", "रकम डालें।") : t("enter the price (MRP).", "कीमत (MRP) डालें।"));
+      }
       if (c.gross <= 0) return n + t("the amount is zero.", "रकम शून्य है।");
       if (c.amount < 0) return n + t("the discount is more than the price.", "छूट कीमत से ज़्यादा है।");
     }
@@ -493,6 +497,10 @@ function LineEditor({
   onAddedProduct: (type: BillType, name: string) => void;
 }) {
   const t = useT();
+  const mode = priceMode(l.type);
+  // weight + bhav boxes: weight segments, and a 999 murti that may be sold by weight
+  const weighed = mode === "weight" || mode === "either";
+  const byWeight = soldByWeight(l.type, num(l.weight));
   const lang = useLang();
 
   return (
@@ -527,7 +535,9 @@ function LineEditor({
               type="button"
               role="radio"
               aria-checked={l.type === b.id}
-              onClick={() => l.type !== b.id && onChange({ type: b.id, product: "" })}
+              onClick={() =>
+                l.type !== b.id && onChange(b.price === "mrp" || b.price === "amount" ? { type: b.id, product: "", weight: "", rate: "" } : { type: b.id, product: "" })
+              }
               className={cn(
                 "h-10 rounded-xl border px-4 text-[15px] font-medium transition-all",
                 l.type === b.id ? "border-ink bg-ink text-white" : "border-line-strong bg-surface text-ink-2 hover:border-ink/30 hover:text-ink",
@@ -541,17 +551,31 @@ function LineEditor({
 
       <ProductPicker type={l.type} value={l.product} extra={extra} onChange={(product) => onChange({ product })} onAdded={onAddedProduct} />
 
-      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className={cn("mt-3 grid grid-cols-2 gap-3", weighed ? "sm:grid-cols-5" : "sm:grid-cols-3")}>
         <Field label={t("Qty", "मात्रा")}>
           <Input inputMode="numeric" value={l.qty} onChange={(e) => onChange({ qty: int(e.target.value).slice(0, 5) })} className="num" />
         </Field>
-        <Field label={t("Weight / pc", "वज़न / पीस")}>
-          <AffixInput suffix="g" inputMode="decimal" value={l.weight} onChange={(e) => onChange({ weight: dec(e.target.value) })} placeholder="0.000" />
-        </Field>
-        <Field label={t("Rate @ ₹/g", "भाव @ ₹/g")}>
-          <AffixInput prefix="₹" inputMode="decimal" value={l.rate} onChange={(e) => onChange({ rate: dec(e.target.value) })} placeholder="0" />
-        </Field>
-        <Field label={labourPerGram(l.type) ? t("Labour @ ₹/g", "मज़दूरी @ ₹/g") : t("Labour / pc", "मज़दूरी / पीस")}>
+        {weighed && (
+          <>
+            <Field label={mode === "either" ? t("Weight / pc (if by weight)", "वज़न / पीस (वज़न से)") : t("Weight / pc", "वज़न / पीस")}>
+              <AffixInput suffix="g" inputMode="decimal" value={l.weight} onChange={(e) => onChange({ weight: dec(e.target.value) })} placeholder="0.000" />
+            </Field>
+            <Field label={t("Bhav @ ₹/g", "भाव @ ₹/g")}>
+              <AffixInput prefix="₹" inputMode="decimal" value={l.rate} onChange={(e) => onChange({ rate: dec(e.target.value) })} placeholder="0" />
+            </Field>
+          </>
+        )}
+        <Field
+          label={
+            byWeight
+              ? l.type === "925"
+                ? t("Labour @ ₹/g", "मज़दूरी @ ₹/g")
+                : t("Making @ ₹/g", "मेकिंग @ ₹/g")
+              : mode === "amount"
+                ? t("Amount ₹", "रकम ₹")
+                : t("Price (MRP) / pc", "कीमत (MRP) / पीस")
+          }
+        >
           <AffixInput prefix="₹" inputMode="decimal" value={l.labour} onChange={(e) => onChange({ labour: dec(e.target.value) })} placeholder="0" />
         </Field>
         <Field label={t("Discount ₹", "छूट ₹")} className="col-span-2 sm:col-span-1">
@@ -588,9 +612,9 @@ function LineEditor({
 
       <div className="mt-3 flex flex-wrap items-end justify-between gap-2 border-t border-line pt-3">
         <span className="num text-[13.5px] text-muted">
-          {labourPerGram(l.type)
+          {byWeight
             ? `${num(l.qty)} × ${g3(num(l.weight))} g × (₹${num(l.rate)} + ₹${num(l.labour)})`
-            : `${num(l.qty)} × (${g3(num(l.weight))} g × ₹${num(l.rate)} + ₹${num(l.labour)})`}
+            : `${num(l.qty)} × ₹${num(l.labour)}`}
           {c.discount ? ` − ₹${c.discount}` : ""}
         </span>
         <span className="flex items-baseline gap-2">

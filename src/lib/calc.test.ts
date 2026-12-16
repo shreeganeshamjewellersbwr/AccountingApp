@@ -59,6 +59,13 @@ describe("92.5 purchase cost", () => {
     const { purchaseBasis, purchasePrice } = await import("./calc");
     // 10 g at ₹152/g + ₹12/g labour = ₹1,640
     expect(purchasePrice({ netWt: 10, fineWt: 9.25, purchaseRateKg: 152_000, purchaseLabourG: 12 }, purchaseBasis("925", "fine"))).toBe(1640);
-    expect(purchaseBasis("jhewar", "fine")).toBe("fine");
+    expect(purchaseBasis("jhewar", "fine")).toBe("net");
+    expect(purchaseBasis("gifting", "fine")).toBe("fine");
+  });
+  it("shows purity as the shop's labels", async () => {
+    const { purityLabel } = await import("./calc");
+    expect(purityLabel(99.9)).toBe("999");
+    expect(purityLabel(65)).toBe("60–70");
+    expect(purityLabel(92.5)).toBe("92.5");
   });
 });

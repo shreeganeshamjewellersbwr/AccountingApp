@@ -28,8 +28,20 @@ describe("lineCalc", () => {
     const c = lineCalc({ type: "925", qty: 1, weight: 12.345, rate: 151.5, labour: 18.5, discount: 0 });
     expect(c.gross).toBe(2099); // 12.345 × 170 = 2098.65
   });
-  it("other types keep labour per piece", () => {
-    expect(lineCalc({ type: "jhewar", qty: 2, weight: 10, rate: 150, labour: 100, discount: 0 }).gross).toBe(3200);
+  it("weight segments: (bhav + making) × weight", () => {
+    // silver coin 10 g at ₹155/g + ₹20 making = ₹1,750 (the shop's example)
+    for (const type of ["coin", "jhewar", "bartan", "murti"]) {
+      expect(lineCalc({ type, qty: 1, weight: 10, rate: 155, labour: 20, discount: 0 }).gross).toBe(1750);
+    }
+  });
+  it("MRP segments: price per piece", () => {
+    for (const type of ["mrp", "gifting", "gold", "repair"]) {
+      expect(lineCalc({ type, qty: 2, weight: 0, rate: 0, labour: 799, discount: 0 }).gross).toBe(1598);
+    }
+  });
+  it("999 murti: by weight when it has one, else its MRP", () => {
+    expect(lineCalc({ type: "murti", qty: 1, weight: 0, rate: 0, labour: 2500, discount: 0 }).gross).toBe(2500);
+    expect(lineCalc({ type: "murti", qty: 1, weight: 50, rate: 150, labour: 10, discount: 0 }).gross).toBe(8000);
   });
   it("treats blanks as zero", () => {
     expect(lineCalc({ qty: 1, weight: NaN, rate: 150, labour: 0, discount: 0 }).amount).toBe(0);
