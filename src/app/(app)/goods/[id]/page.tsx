@@ -12,7 +12,7 @@ import { productLabel } from "@/lib/products";
 import { leftPcs, leftWt } from "@/lib/stock";
 import { makeT } from "@/lib/i18n";
 import { getItem } from "@/server/items";
-import { basisOf, loadRate, loadSettings } from "@/server/settings";
+import { basisOf, loadRate } from "@/server/settings";
 import { ItemActions } from "./item-actions";
 
 export const metadata: Metadata = { title: "Item" };
@@ -25,8 +25,8 @@ export default async function ItemPage({ params }: PageProps<"/goods/[id]">) {
   if (!item) notFound();
   const category = productLabel(item.category, user.lang);
   const left = leftWt(item);
-  const [settings, rate] = await Promise.all([loadSettings(), loadRate()]);
-  const basis = basisOf(settings);
+  const rate = await loadRate();
+  const basis = basisOf();
   const price = salePrice(item, rate.rateKg, basis);
   const profit = item.purchasePrice != null ? price.total - item.purchasePrice : null;
 

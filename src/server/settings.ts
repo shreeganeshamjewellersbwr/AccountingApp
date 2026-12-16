@@ -14,8 +14,12 @@ export async function loadSettings(db?: DB | Tx): Promise<Settings> {
   return created;
 }
 
-export function basisOf(s: Pick<Settings, "pricingBasis">): PricingBasis {
-  return s.pricingBasis === "net" ? "net" : "fine";
+/**
+ * Silver is always priced on net weight: (bhav + making) × net weight (Dec 2026 lists).
+ * Purity is a label only. The old "fine weight" setting is no longer offered.
+ */
+export function basisOf(): PricingBasis {
+  return "net";
 }
 
 export type RateInfo = {

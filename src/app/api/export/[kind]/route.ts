@@ -2,6 +2,7 @@ import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { getDb } from "@/db";
 import { billLines, bills, items, payments } from "@/db/schema";
 import { toCsv } from "@/lib/csv";
+import { billTypeLabel } from "@/lib/billing";
 import { isYmd, todayIST } from "@/lib/dates";
 import { getCurrentUser } from "@/server/auth";
 
@@ -22,14 +23,14 @@ export async function GET(req: Request, ctx: RouteContext<"/api/export/[kind]">)
     const rows = await db.select().from(items).orderBy(asc(items.id));
     csv = toCsv(
       [
-        "id", "tag", "category", "name", "pcs", "size", "gross_wt", "less_wt", "net_wt", "purity", "fine_wt",
+        "id", "tag", "segment", "type", "category", "name", "pcs", "size", "gross_wt", "less_wt", "net_wt", "purity", "fine_wt",
         "labour_type", "labour", "stone_charge", "supplier", "purchase_date", "purchase_bill_no", "purchase_rate_kg",
-        "purchase_labour_g", "purchase_price", "fixed_sale_price", "note", "status", "bill_no", "sold_at", "photo_url", "created_at",
+        "purchase_labour_g", "purchase_price", "fixed_sale_price", "note", "status", "sold_wt", "sold_pcs", "bill_no", "sold_at", "photo_url", "created_at",
       ],
       rows.map((r) => [
-        r.id, r.tag, r.category, r.name, r.pcs, r.size, r.grossWt, r.lessWt, r.netWt, r.purity, r.fineWt,
+        r.id, r.tag, billTypeLabel(r.type, "en"), r.type, r.category, r.name, r.pcs, r.size, r.grossWt, r.lessWt, r.netWt, r.purity, r.fineWt,
         r.labourType, r.labour, r.stoneCharge, r.supplier, r.purchaseDate, r.purchaseBillNo, r.purchaseRateKg,
-        r.purchaseLabourG, r.purchasePrice, r.fixedSalePrice, r.note, r.status, r.billNo, r.soldAt, r.photoUrl, r.createdAt,
+        r.purchaseLabourG, r.purchasePrice, r.fixedSalePrice, r.note, r.status, r.soldWt, r.soldPcs, r.billNo, r.soldAt, r.photoUrl, r.createdAt,
       ]),
     );
   } else if (kind === "bills" || kind === "lines") {
@@ -51,8 +52,8 @@ export async function GET(req: Request, ctx: RouteContext<"/api/export/[kind]">)
         .where(where)
         .orderBy(asc(bills.billNo), asc(billLines.id));
       csv = toCsv(
-        ["bill_no", "bill_date", "cancelled", "type", "product", "qty", "weight_per_piece_g", "rate_per_g", "labour_per_piece", "gross", "discount", "amount", "tag", "cost"],
-        rows.map(({ b, l }) => [b.billNo, b.billDate, b.cancelled, l.type, l.product, l.qty, l.weight, l.rate, l.labour, l.gross, l.discount, l.amount, l.tag, l.cost]),
+        ["bill_no", "bill_date", "cancelled", "segment", "type", "product", "qty", "weight_per_piece_g", "rate_per_g", "labour_or_making", "gross", "discount", "amount", "tag", "cost"],
+        rows.map(({ b, l }) => [b.billNo, b.billDate, b.cancelled, billTypeLabel(l.type, "en"), l.type, l.product, l.qty, l.weight, l.rate, l.labour, l.gross, l.discount, l.amount, l.tag, l.cost]),
       );
     }
   } else if (kind === "payments") {

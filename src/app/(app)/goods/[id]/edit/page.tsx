@@ -33,7 +33,7 @@ export default async function EditItemPage({ params }: PageProps<"/goods/[id]/ed
         mode="edit"
         initial={item}
         defaults={{ purity: settings.defaultPurity, labourType: settings.defaultLabourType, labour: settings.defaultLabour }}
-        basis={basisOf(settings)}
+        basis={basisOf()}
         nextTagNo={settings.tagSeq}
         tagPrefix={settings.tagPrefix}
         rateKg={rate.rateKg}

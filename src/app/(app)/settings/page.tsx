@@ -9,7 +9,9 @@ import { requireUser } from "@/server/auth";
 import { LanguageToggle } from "@/components/shell/language-toggle";
 import { makeT } from "@/lib/i18n";
 import { loadSettings } from "@/server/settings";
-import { CategoryManager, ChangeMyPin, ShopSettingsForm, UserManager } from "./settings-forms";
+import { ChangeMyPin, ShopSettingsForm, UserManager } from "./settings-forms";
+import { SegmentsCard } from "./segments-card";
+import { shopProducts } from "@/server/products";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -17,7 +19,7 @@ export default async function SettingsPage() {
   const me = await requireUser();
   const t = makeT(me.lang);
   const db = await getDb();
-  const s = await loadSettings(db);
+  const [s, own] = await Promise.all([loadSettings(db), shopProducts()]);
   const userList = me.isOwner
     ? await db.select({ id: users.id, name: users.name, role: users.role, active: users.active }).from(users).orderBy(asc(users.id))
     : [];
@@ -60,7 +62,7 @@ export default async function SettingsPage() {
           ) : (
             <Card className="px-5 py-6 text-[14px] text-ink-2">{t("Only the owner can change shop settings.", "दुकान की सेटिंग सिर्फ़ मालिक बदल सकते हैं।")}</Card>
           )}
-          {me.isOwner && <CategoryManager extra={s.extraCategories} />}
+          {me.isOwner && <SegmentsCard own={own} />}
         </div>
         <div className="space-y-4 lg:sticky lg:top-24">
           <Card>

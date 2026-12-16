@@ -15,7 +15,7 @@ import { requireOwner, requireUser } from "@/server/auth";
 import { typeTag } from "@/lib/tag-prefix";
 import { getT } from "@/server/i18n";
 import { storePhoto } from "@/server/photos";
-import { basisOf, loadSettings } from "@/server/settings";
+import { basisOf } from "@/server/settings";
 
 const optMoney = z.number().min(0).max(100_000_000).nullable().optional();
 
@@ -155,13 +155,29 @@ export async function saveItem(raw: ItemInputType): Promise<ActionResult<{ id: n
     const v = parsed.data;
 
     const db = await getDb();
-    const s = await loadSettings(db);
-    const values = entryValues(v, user.isOwner, basisOf(s), t);
+    const values = entryValues(v, user.isOwner, basisOf(), t);
 
     const result = await db.transaction(async (tx) => {
       if (v.id) {
-        const [existing] = await tx.select({ id: items.id, tag: items.tag }).from(items).where(eq(items.id, v.id));
+        const [existing] = await tx
+          .select({ id: items.id, tag: items.tag, type: items.type, soldWt: items.soldWt, soldPcs: items.soldPcs })
+          .from(items)
+          .where(eq(items.id, v.id))
+          .for("update");
         if (!existing) throw new Error(t("Item not found.", "आइटम नहीं मिला।"));
+        // part of it is on bills: keep what was sold possible
+        const sold = existing.soldWt > 0 || existing.soldPcs > 0;
+        if (sold && values.type !== existing.type) {
+          throw new Error(t("Part of this item is already sold, so its segment cannot change.", "इस आइटम का कुछ हिस्सा बिक चुका है, इसलिए सेगमेंट नहीं बदल सकता।"));
+        }
+        if (sold && (values.netWt + 0.0005 < existing.soldWt || values.pcs < existing.soldPcs)) {
+          throw new Error(
+            t(
+              `Already sold: ${existing.soldWt} g / ${existing.soldPcs} pcs. The weight and pieces cannot be less than that.`,
+              `पहले ही बिक चुका: ${existing.soldWt} g / ${existing.soldPcs} पीस। वज़न और पीस इससे कम नहीं हो सकते।`,
+            ),
+          );
+        }
         const tag = v.tag || existing.tag;
         if (tag !== existing.tag && (await tagTaken(tx, tag, v.id))) {
           throw new Error(t(`Tag ${tag} is already on another item.`, `टैग ${tag} पहले से किसी और आइटम पर है।`));
@@ -194,7 +210,7 @@ export async function importItems(
     if (rows.length > 2000) return { ok: false, error: t("Up to 2000 rows at a time.", "एक बार में 2000 लाइन तक।") };
 
     const db = await getDb();
-    const basis = basisOf(await loadSettings(db));
+    const basis = basisOf();
     const prepared: { v: ItemInput; values: ReturnType<typeof entryValues>; at: string }[] = [];
     for (const r of rows) {
       const parsed = itemInput(t).safeParse({ ...r, id: undefined, photoUrl: null, thumbUrl: null });
@@ -231,10 +247,10 @@ export async function deleteItem(id: number): Promise<ActionResult> {
   try {
     await requireOwner();
     const db = await getDb();
-    const [row] = await db.select({ status: items.status }).from(items).where(eq(items.id, id));
+    const [row] = await db.select({ status: items.status, soldWt: items.soldWt, soldPcs: items.soldPcs }).from(items).where(eq(items.id, id));
     if (!row) return { ok: false, error: t("Item not found.", "आइटम नहीं मिला।") };
-    if (row.status !== "stock") {
-      return { ok: false, error: t("A sold item cannot be deleted (the bill keeps its record).", "बिका हुआ आइटम डिलीट नहीं होता (बिल का रिकॉर्ड रहता है)।") };
+    if (row.status !== "stock" || row.soldWt > 0 || row.soldPcs > 0) {
+      return { ok: false, error: t("A sold (or partly sold) item cannot be deleted: its bills keep the record. Delete or edit those bills first.", "बिका हुआ (या थोड़ा बिका) आइटम डिलीट नहीं होता: बिल में रिकॉर्ड है। पहले वो बिल हटाएँ या बदलें।") };
     }
     await db.delete(items).where(eq(items.id, id));
     revalidatePath("/", "layout");

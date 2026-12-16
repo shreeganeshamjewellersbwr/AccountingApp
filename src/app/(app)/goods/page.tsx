@@ -13,7 +13,7 @@ import { grams, rs } from "@/lib/format";
 import { requireUser } from "@/server/auth";
 import { itemTotals, listItems } from "@/server/items";
 import { stockSummary } from "@/server/stock";
-import { basisOf, loadRate, loadSettings } from "@/server/settings";
+import { basisOf, loadRate } from "@/server/settings";
 import { GoodsFilterBar } from "./filter-bar";
 
 export const metadata: Metadata = { title: "Stock" };
@@ -28,8 +28,8 @@ export default async function GoodsPage({ searchParams }: PageProps<"/goods">) {
   const type = typeof sp.type === "string" && isBillType(sp.type) ? sp.type : "";
   const limit = Math.min(Number(sp.limit) || 60, 2000);
 
-  const [settings, rate] = await Promise.all([loadSettings(), loadRate()]);
-  const basis = basisOf(settings);
+  const rate = await loadRate();
+  const basis = basisOf();
   const filter = { q, status, category, type, limit } as const;
   const [{ rows, hasMore }, totals, summary] = await Promise.all([listItems(filter), itemTotals(filter, rate.rateKg, basis), stockSummary()]);
   const summaryRows = summary.filter((r) => !type || r.type === type);

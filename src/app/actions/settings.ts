@@ -60,23 +60,6 @@ export async function saveSettings(raw: z.input<ReturnType<typeof settingsInput>
   }
 }
 
-export async function removeCategory(name: string): Promise<ActionResult> {
-  const t = await getT();
-  try {
-    await requireOwner();
-    const db = await getDb();
-    const s = await loadSettings(db);
-    await db
-      .update(settings)
-      .set({ extraCategories: s.extraCategories.filter((c) => c !== name) })
-      .where(eq(settings.id, 1));
-    revalidatePath("/", "layout");
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: errorMessage(err, t) };
-  }
-}
-
 export async function addUser(input: { name: string; role: "owner" | "staff"; pin: string; lang?: string }): Promise<ActionResult> {
   const t = await getT();
   try {

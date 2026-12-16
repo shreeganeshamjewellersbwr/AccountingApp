@@ -2,7 +2,6 @@ import "server-only";
 import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { billLines, bills, items, payments, rates } from "@/db/schema";
-import type { PricingBasis } from "@/lib/calc";
 import { requireOwner, requireUser } from "./auth";
 
 const f8 = (x: ReturnType<typeof sql>) => sql<number>`coalesce(${x},0)::float8`;
@@ -122,28 +121,31 @@ export async function dailySales(from: string, to: string) {
   return all.map((d) => ({ ...d, purchases: user.isOwner ? Math.round(m.get(d.date) ?? 0) : null }));
 }
 
-export async function stockByCategory(rateKg: number, basis: PricingBasis) {
+/** what is left in stock, by segment + item, valued at today's rate: (bhav × net) + making, or the fixed price */
+export async function stockByCategory(rateKg: number) {
   const user = await requireUser();
   const db = await getDb();
-  const w = basis === "net" ? sql`${items.netWt}` : sql`${items.fineWt}`;
+  // share of each entry still in stock (an entry can be partly sold)
+  const left = sql`(case when ${items.netWt} > 0 then greatest(${items.netWt} - ${items.soldWt}, 0) / ${items.netWt}
+    when ${items.pcs} > 0 then greatest(${items.pcs} - ${items.soldPcs}, 0)::numeric / ${items.pcs} else 0 end)`;
   const rows = await db
     .select({
-      category: items.category,
+      type: items.type,
+      category: sql<string>`min(${items.category})`,
       count: sql<number>`count(*)::int`,
-      pcs: sql<number>`sum(${items.pcs})::int`,
-      net: f8(sql`sum(${items.netWt})`),
-      fine: f8(sql`sum(${items.fineWt})`),
-      value: f8(sql`sum(case when coalesce(${items.fixedSalePrice},0) > 0 then round(${items.fixedSalePrice})
-        else round(${w} * ${rateKg}::numeric / 1000)
-           + round(case when ${items.labourType} = 'fixed' then ${items.labour} else ${items.netWt} * ${items.labour} end)
-           + round(${items.stoneCharge}) end)`),
-      cost: f8(sql`sum(${items.purchasePrice})`),
+      pcs: sql<number>`coalesce(sum(greatest(${items.pcs} - ${items.soldPcs}, 0)),0)::int`,
+      net: f8(sql`sum(greatest(${items.netWt} - ${items.soldWt}, 0))`),
+      value: f8(sql`sum(case when coalesce(${items.fixedSalePrice},0) > 0 then round(${items.fixedSalePrice} * ${left})
+        else round(${items.netWt} * ${left} * ${rateKg}::numeric / 1000)
+           + round((case when ${items.labourType} = 'fixed' then ${items.labour} else ${items.netWt} * ${items.labour} end) * ${left})
+           + round(${items.stoneCharge} * ${left}) end)`),
+      cost: f8(sql`sum(${items.purchasePrice} * ${left})`),
       missingCost: sql<number>`count(*) filter (where ${items.purchasePrice} is null)::int`,
     })
     .from(items)
     .where(eq(items.status, "stock"))
-    .groupBy(items.category)
-    .orderBy(desc(sql`sum(${items.fineWt})`));
+    .groupBy(items.type, sql`lower(${items.category})`)
+    .orderBy(asc(items.type), desc(sql`sum(greatest(${items.netWt} - ${items.soldWt}, 0))`));
   return user.isOwner ? rows : rows.map((r) => ({ ...r, cost: 0, missingCost: 0 }));
 }
 

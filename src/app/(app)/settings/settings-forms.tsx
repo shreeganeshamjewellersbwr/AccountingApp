@@ -4,13 +4,13 @@ import { asLabelTemplate } from "@/lib/label-fields";
 import { CODE_DIGITS, isValidPriceCode, prOnTag } from "@/lib/price-code";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, Pencil, Plus, X } from "lucide-react";
+import { KeyRound, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { addUser, changeMyPin, removeCategory, resetUserPin, saveSettings, updateUser } from "@/app/actions/settings";
+import { addUser, changeMyPin, resetUserPin, saveSettings, updateUser } from "@/app/actions/settings";
 import { Dialog, Segmented } from "@/components/client-ui";
 import { useT } from "@/components/lang";
 import { AffixInput, Badge, Button, Card, CardHeader, Field, Input, Select, Textarea, cn } from "@/components/ui";
-import { PURITY_PRESETS } from "@/lib/calc";
+import { PURITY_PRESETS, purityLabel } from "@/lib/calc";
 import { LANG_NAMES, type Lang } from "@/lib/i18n";
 import { PIN_LENGTH, cleanPin } from "@/lib/pin-rules";
 
@@ -106,43 +106,6 @@ export function ShopSettingsForm({ initial }: { initial: S }) {
       </Card>
 
       <Card>
-        <CardHeader title={t("Pricing method", "कीमत का तरीका")} subtitle={t("Which weight the silver price is charged on", "चाँदी की कीमत किस वज़न पर लगती है")} />
-        <div className="grid gap-2 p-4 sm:grid-cols-2 sm:p-5">
-          {[
-            {
-              v: "fine",
-              t: t("On fine weight (net × purity)", "फाइन वज़न पर (नेट × टंच)"),
-              d: t("Silver = net × purity% × rate — the spec’s method", "चाँदी = नेट × टंच% × भाव — स्पेक का तरीका"),
-            },
-            {
-              v: "net",
-              t: t("On net weight", "नेट वज़न पर"),
-              d: t("Silver = net × rate — purity is for information only", "चाँदी = नेट × भाव — टंच सिर्फ़ जानकारी के लिए"),
-            },
-          ].map((o) => (
-            <button
-              type="button"
-              key={o.v}
-              onClick={() => set("pricingBasis", o.v)}
-              className={cn(
-                "rounded-xl border px-4 py-3 text-left transition-all",
-                s.pricingBasis === o.v ? "border-brand bg-brand-50 ring-2 ring-brand/15" : "border-line hover:border-line-strong",
-              )}
-            >
-              <div className="text-[14.5px] font-medium">{o.t}</div>
-              <div className="text-[12.5px] text-muted">{o.d}</div>
-            </button>
-          ))}
-          <p className="text-[12px] text-muted sm:col-span-2">
-            {t(
-              "After a change, new bills and today’s prices use the new method. Old bills do not change.",
-              "बदलने पर नए बिल और आज की कीमतें नए तरीके से बनेंगी। पुराने बिल नहीं बदलते।",
-            )}
-          </p>
-        </div>
-      </Card>
-
-      <Card>
         <CardHeader title={t("Defaults", "डिफ़ॉल्ट")} subtitle={t("Pre-filled when adding a new item", "नया आइटम डालते समय पहले से भरे रहेंगे")} />
         <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 sm:p-5">
           <Field
@@ -152,22 +115,16 @@ export function ShopSettingsForm({ initial }: { initial: S }) {
           >
             <Input inputMode="numeric" value={String(s.tagSeq)} onChange={(e) => set("tagSeq", Number(e.target.value.replace(/\D/g, "")) || 1)} className="num" />
           </Field>
-          <Field label={t("Default purity %", "डिफ़ॉल्ट टंच %")}>
+          <Field label={t("Default purity", "डिफ़ॉल्ट टंच")}>
             <Select value={String(s.defaultPurity)} onChange={(e) => set("defaultPurity", Number(e.target.value))}>
-              {Array.from(new Set([...PURITY_PRESETS, s.defaultPurity])).map((p) => (
+              {Array.from(new Set<number>([...PURITY_PRESETS, s.defaultPurity])).map((p) => (
                 <option key={p} value={p}>
-                  {p}%
+                  {purityLabel(p)}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label={t("Labour type", "मज़दूरी प्रकार")}>
-            <Select value={s.defaultLabourType} onChange={(e) => set("defaultLabourType", e.target.value)}>
-              <option value="per_gram">{t("Per gram", "प्रति ग्राम")}</option>
-              <option value="fixed">{t("Fixed per piece", "फिक्स प्रति पीस")}</option>
-            </Select>
-          </Field>
-          <Field label={t("Default labour ₹", "डिफ़ॉल्ट मज़दूरी ₹")}>
+          <Field label={t("Default making / labour ₹/g", "डिफ़ॉल्ट मेकिंग / मज़दूरी ₹/g")}>
             <AffixInput prefix="₹" inputMode="decimal" value={String(s.defaultLabour)} onChange={(e) => set("defaultLabour", Number(e.target.value.replace(/[^\d.]/g, "")) || 0)} />
           </Field>
           <Field label={t("Bill paper", "बिल पेपर")}>
@@ -208,47 +165,6 @@ export function ShopSettingsForm({ initial }: { initial: S }) {
         </Button>
       </div>
     </form>
-  );
-}
-
-export function CategoryManager({ extra }: { extra: string[] }) {
-  const router = useRouter();
-  const t = useT();
-  const [pending, start] = useTransition();
-  return (
-    <Card>
-      <CardHeader
-        title={t("Shop’s own categories", "दुकान की अपनी श्रेणियाँ")}
-        subtitle={t("Added from “All / new” when entering an item", "नया आइटम डालते समय “सभी / नई” से जोड़ी गई")}
-      />
-      <div className="flex flex-wrap gap-2 p-4 sm:p-5">
-        {extra.length === 0 && (
-          <span className="text-[13px] text-muted">
-            {t("None yet — the 42 preset categories are always available.", "अभी कोई नहीं — 42 तैयार श्रेणियाँ हमेशा मिलती हैं।")}
-          </span>
-        )}
-        {extra.map((c) => (
-          <span key={c} className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-surface-2 py-1 pr-1 pl-3 text-[13.5px]">
-            {c}
-            <button
-              type="button"
-              disabled={pending}
-              aria-label={t(`Remove ${c}`, `${c} हटाएँ`)}
-              className="rounded-full p-1 text-muted hover:bg-danger-50 hover:text-danger"
-              onClick={() =>
-                start(async () => {
-                  const res = await removeCategory(c);
-                  if (!res.ok) return void toast.error(res.error);
-                  router.refresh();
-                })
-              }
-            >
-              <X className="size-3.5" />
-            </button>
-          </span>
-        ))}
-      </div>
-    </Card>
   );
 }
 
