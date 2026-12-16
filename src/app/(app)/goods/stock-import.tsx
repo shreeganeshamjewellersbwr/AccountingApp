@@ -8,9 +8,9 @@ import { importItems } from "@/app/actions/items";
 import { useT } from "@/components/lang";
 import { Button, Card } from "@/components/ui";
 import { billTypeLabel } from "@/lib/billing";
-import { TEMPLATE_NOTES, parseCsv, sheetToRows, templateCsv, type ImportResult } from "@/lib/stock-import";
+import { parseCsv, sheetToRows, templateNotes, templateSheets, type ImportResult } from "@/lib/stock-import";
 
-/** add many stock entries at once from an Excel (.xlsx) or CSV file */
+/** add many stock entries at once from an Excel (.xlsx) file */
 export function StockImport() {
   const router = useRouter();
   const t = useT();
@@ -21,13 +21,19 @@ export function StockImport() {
   const [pending, start] = useTransition();
   const input = useRef<HTMLInputElement>(null);
 
-  function downloadTemplate() {
-    const url = URL.createObjectURL(new Blob([templateCsv()], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "stock-template.csv";
-    a.click();
-    URL.revokeObjectURL(url);
+  async function downloadTemplate() {
+    try {
+      const { default: writeXlsxFile } = await import("write-excel-file/browser");
+      const blob = await writeXlsxFile(templateSheets()).toBlob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "stock-template.xlsx";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      toast.error(t("Could not make the template. Try again.", "टेम्पलेट नहीं बन पाया। फिर कोशिश करें।"));
+    }
   }
 
   async function read(f: File | undefined) {
@@ -42,7 +48,7 @@ export function StockImport() {
       else if (lower.endsWith(".xlsx")) {
         const { readSheet } = await import("read-excel-file/browser");
         table = (await readSheet(f)) as typeof table;
-      } else throw new Error(t("Choose an .xlsx or .csv file.", ".xlsx या .csv फ़ाइल चुनें।"));
+      } else throw new Error(t("Choose the Excel file (.xlsx).", "Excel फ़ाइल (.xlsx) चुनें।"));
       setResult(sheetToRows(table));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("Could not read the file.", "फ़ाइल नहीं पढ़ पाए।"));
@@ -70,7 +76,7 @@ export function StockImport() {
   if (!open) {
     return (
       <Button variant="outline" className="mb-4" onClick={() => setOpen(true)}>
-        <FileSpreadsheet /> {t("Add many from Excel / CSV", "Excel / CSV से कई एक साथ जोड़ें")}
+        <FileSpreadsheet /> {t("Add many from Excel", "Excel से कई एक साथ जोड़ें")}
       </Button>
     );
   }
@@ -80,8 +86,8 @@ export function StockImport() {
     <Card className="mb-4 p-4 sm:p-5">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-display text-[16px] font-semibold text-ink">{t("Add stock from Excel / CSV", "Excel / CSV से स्टॉक जोड़ें")}</h3>
-          <p className="text-[12.5px] text-muted">{t("Keep the template's first row (column names). One row = one stock entry = one tag.", "टेम्पलेट की पहली लाइन (कॉलम नाम) रहने दें। एक लाइन = एक एंट्री = एक टैग।")}</p>
+          <h3 className="font-display text-[16px] font-semibold text-ink">{t("Add stock from Excel", "Excel से स्टॉक जोड़ें")}</h3>
+          <p className="text-[12.5px] text-muted">{t("1. Download the template  2. Fill the Stock sheet in Excel (see the Example sheet)  3. Choose the file here. One row = one entry = one tag.", "1. टेम्पलेट डाउनलोड करें  2. Excel में Stock शीट भरें (Example शीट देखें)  3. यहाँ फ़ाइल चुनें। एक लाइन = एक एंट्री = एक टैग।")}</p>
         </div>
         <button type="button" onClick={() => setOpen(false)} className="rounded-lg p-1.5 text-muted hover:bg-surface-2" aria-label={t("Close", "बंद करें")}>
           <X className="size-4" />
@@ -90,15 +96,15 @@ export function StockImport() {
 
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" onClick={downloadTemplate}>
-          <Download /> {t("Download template", "टेम्पलेट डाउनलोड करें")}
+          <Download /> {t("Download Excel template", "Excel टेम्पलेट डाउनलोड करें")}
         </Button>
         <Button size="sm" onClick={() => input.current?.click()} disabled={reading || pending}>
-          <Upload /> {reading ? t("Reading…", "पढ़ रहा…") : t("Choose Excel / CSV file", "Excel / CSV फ़ाइल चुनें")}
+          <Upload /> {reading ? t("Reading…", "पढ़ रहा…") : t("Choose filled Excel file", "भरी हुई Excel फ़ाइल चुनें")}
         </Button>
         <input ref={input} type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={(e) => read(e.target.files?.[0])} />
       </div>
       <ul className="mt-3 list-disc space-y-0.5 pl-5 text-[12px] text-muted">
-        {TEMPLATE_NOTES.map((n) => (
+        {templateNotes().map((n) => (
           <li key={n}>{n}</li>
         ))}
       </ul>
@@ -131,7 +137,7 @@ export function StockImport() {
                     <th className="px-2.5 py-1.5">{t("Item", "आइटम")}</th>
                     <th className="px-2.5 py-1.5 text-right">{t("Pcs", "पीस")}</th>
                     <th className="px-2.5 py-1.5 text-right">{t("Net g", "नेट g")}</th>
-                    <th className="px-2.5 py-1.5 text-right">Sil+ / MRP</th>
+                    <th className="px-2.5 py-1.5 text-right">{t("Making / MRP", "मेकिंग / MRP")}</th>
                     <th className="px-2.5 py-1.5">{t("Supplier", "सप्लायर")}</th>
                     <th className="px-2.5 py-1.5">{t("Tag", "टैग")}</th>
                   </tr>

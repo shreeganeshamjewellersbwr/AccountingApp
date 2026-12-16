@@ -24,6 +24,8 @@ export type DraftLine = {
   /** set when the line came from a stock item */
   itemId: number | null;
   tag: string;
+  /** a segment sold either way (999 Murti): true = MRP per piece, otherwise by weight */
+  mrp?: boolean;
 };
 
 export type Draft = {
@@ -139,5 +141,6 @@ export function draftLineFromItem(it: {
     labour: labour ? String(labour) : "",
     itemId: it.id,
     tag: it.tag,
+    mrp: !(perPc > 0),
   };
 }

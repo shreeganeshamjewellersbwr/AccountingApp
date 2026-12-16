@@ -11,7 +11,7 @@ import { ScannerDialog } from "@/components/scanner-dialog";
 import { useLang, useT } from "@/components/lang";
 import { AffixInput, Button, Card, Divider, Field, Input, StepTitle, cn } from "@/components/ui";
 import { billSegments } from "@/lib/segments";
-import { billTotals, billTypeLabel, isStockType, lineCalc, priceMode, soldByWeight, type BillType } from "@/lib/billing";
+import { billTotals, billTypeLabel, isStockType, lineCalc, priceMode, type BillType } from "@/lib/billing";
 import { addLineToDraft, blankLine, clearDraft, draftLineFromItem, updateDraft, useDraft, type Draft, type DraftLine } from "@/lib/bill-draft";
 import { ProductPicker } from "@/components/product-picker";
 import { fmtDate, grams, rs } from "@/lib/format";
@@ -96,15 +96,27 @@ export function BillComposer({
   function setLine(key: string, patch: Partial<DraftLine>) {
     updateDraft((x) => {
       const base = x.lines.length ? x.lines : [firstLine];
-      return { ...x, lines: base.map((l) => (l.key === key ? { ...l, ...patch } : l)) };
+      const typedRate = patch.rate;
+      return {
+        ...x,
+        lines: base.map((l) =>
+          l.key === key ? { ...l, ...patch } : typedRate && !l.rate && lineByWeight(l) ? { ...l, rate: typedRate } : l,
+        ),
+      };
     });
+  }
+
+  /** the bhav already typed on this bill, else the shop's rate for today (silver is one bhav) */
+  function billBhav(): string {
+    const typed = [...d.lines].reverse().find((l) => l.rate)?.rate;
+    return typed ?? (rateKg > 0 ? String(Math.round(rateKg / 10) / 100) : "");
   }
 
   function addLine() {
     const last = lines[lines.length - 1];
     // the new line starts with the same type, and the rate last typed for that type
     const type = last?.type ?? "925";
-    const rate = [...lines].reverse().find((l) => l.type === type && l.rate)?.rate ?? "";
+    const rate = billBhav();
     updateDraft((x) => ({ ...x, lines: [...(x.lines.length ? x.lines : [firstLine]), blankLine(type, rate)] }));
   }
 
@@ -125,9 +137,9 @@ export function BillComposer({
       if (!l.product.trim()) return n + t("choose the product.", "प्रोडक्ट चुनें।");
       if (num(l.qty) < 1) return n + t("enter the quantity.", "मात्रा डालें।");
       const m = priceMode(l.type);
-      if (num(l.weight) <= 0 && m === "weight") return n + t("enter the weight.", "वज़न डालें।");
-      if (num(l.rate) <= 0 && soldByWeight(l.type, num(l.weight))) return n + t("enter the rate (bhav).", "भाव डालें।");
-      if (num(l.labour) <= 0 && !soldByWeight(l.type, num(l.weight))) {
+      if (num(l.weight) <= 0 && lineByWeight(l)) return n + t("enter the weight.", "वज़न डालें।");
+      if (num(l.rate) <= 0 && lineByWeight(l)) return n + t("enter today’s silver bhav (₹ per gram).", "आज का चाँदी का भाव डालें (₹ प्रति ग्राम)।");
+      if (num(l.labour) <= 0 && !lineByWeight(l)) {
         return n + (m === "amount" ? t("enter the amount.", "रकम डालें।") : t("enter the price (MRP).", "कीमत (MRP) डालें।"));
       }
       if (c.gross <= 0) return n + t("the amount is zero.", "रकम शून्य है।");
@@ -235,10 +247,7 @@ export function BillComposer({
           <TagScan
             onItem={(it) => {
               const line = draftLineFromItem(it);
-              // rate: the one already typed on the bill for this type, else the shop's rate
-              const typed = [...d.lines].reverse().find((l) => l.type === line.type && l.rate)?.rate;
-              const kg = rateKg > 0 ? rateKg : 0;
-              line.rate = typed ?? (kg > 0 ? String(Math.round(kg / 10) / 100) : "");
+              if (lineByWeight(line)) line.rate = billBhav();
               return addLineToDraft(line);
             }}
           />
@@ -251,6 +260,7 @@ export function BillComposer({
                 calc={calcs[i]}
                 short={shortOf(l)}
                 extra={extra[l.type] ?? []}
+                bhav={billBhav}
                 onChange={(p) => {
                   // picking an item that is in stock fills its labour (when none typed yet)
                   const lab = p.product && !l.itemId && !l.labour.trim() ? stock[stockKey(p.type ?? l.type, p.product)]?.labour : null;
@@ -484,6 +494,7 @@ function LineEditor({
   calc: c,
   short,
   extra,
+  bhav,
   onChange,
   onRemove,
   onAddedProduct,
@@ -493,15 +504,16 @@ function LineEditor({
   calc: ReturnType<typeof lineCalc>;
   short: StockShort | null;
   extra: string[];
+  bhav: () => string;
   onChange: (p: Partial<DraftLine>) => void;
   onRemove?: () => void;
   onAddedProduct: (type: BillType, name: string) => void;
 }) {
   const t = useT();
   const mode = priceMode(l.type);
-  // weight + bhav boxes: weight segments, and a 999 murti that may be sold by weight
-  const weighed = mode === "weight" || mode === "either";
-  const byWeight = soldByWeight(l.type, num(l.weight));
+  // weight + bhav boxes: weight segments, and a 999 murti sold by weight
+  const weighed = lineByWeight(l);
+  const byWeight = weighed;
   const lang = useLang();
 
   return (
@@ -537,7 +549,12 @@ function LineEditor({
               role="radio"
               aria-checked={l.type === b.id}
               onClick={() =>
-                l.type !== b.id && onChange(b.price === "mrp" || b.price === "amount" ? { type: b.id, product: "", weight: "", rate: "" } : { type: b.id, product: "" })
+                l.type !== b.id &&
+                onChange(
+                  b.price === "mrp" || b.price === "amount"
+                    ? { type: b.id, product: "", weight: "", rate: "" }
+                    : { type: b.id, product: "", mrp: false, rate: l.rate || bhav() },
+                )
               }
               className={cn(
                 "h-10 rounded-xl border px-4 text-[15px] font-medium transition-all",
@@ -550,6 +567,37 @@ function LineEditor({
         </div>
       </div>
 
+      {mode === "either" && (
+        <div className="mb-3">
+          <div className="mb-1.5 text-[14.5px] font-medium">{t("Sold by", "कैसे बेचें")}</div>
+          <div role="radiogroup" aria-label={t("Sold by", "कैसे बेचें")} className="grid grid-cols-2 gap-2 sm:max-w-md">
+            {(
+              [
+                [false, t("Weight", "वज़न से"), t("(bhav + making) × g", "(भाव + मेकिंग) × g")],
+                [true, "MRP", t("fixed price per piece", "प्रति पीस फिक्स कीमत")],
+              ] as const
+            ).map(([isMrp, title, sub]) => (
+              <button
+                key={String(isMrp)}
+                type="button"
+                role="radio"
+                aria-checked={Boolean(l.mrp) === isMrp}
+                onClick={() =>
+                  Boolean(l.mrp) !== isMrp && onChange(isMrp ? { mrp: true, weight: "", rate: "", labour: "" } : { mrp: false, rate: bhav(), labour: "" })
+                }
+                className={cn(
+                  "rounded-xl border px-3 py-2 text-left transition-all",
+                  Boolean(l.mrp) === isMrp ? "border-ink bg-ink text-white" : "border-line-strong bg-surface text-ink-2 hover:border-ink/30",
+                )}
+              >
+                <div className="text-[15px] font-semibold">{title}</div>
+                <div className={cn("text-[12px]", Boolean(l.mrp) === isMrp ? "text-white/75" : "text-muted")}>{sub}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <ProductPicker type={l.type} value={l.product} extra={extra} onChange={(product) => onChange({ product })} onAdded={onAddedProduct} />
 
       <div className={cn("mt-3 grid grid-cols-2 gap-3", weighed ? "sm:grid-cols-5" : "sm:grid-cols-3")}>
@@ -558,7 +606,7 @@ function LineEditor({
         </Field>
         {weighed && (
           <>
-            <Field label={mode === "either" ? t("Weight / pc (if by weight)", "वज़न / पीस (वज़न से)") : t("Weight / pc", "वज़न / पीस")}>
+            <Field label={t("Weight / pc", "वज़न / पीस")}>
               <AffixInput suffix="g" inputMode="decimal" value={l.weight} onChange={(e) => onChange({ weight: dec(e.target.value) })} placeholder="0.000" />
             </Field>
             <Field label={t("Bhav @ ₹/g", "भाव @ ₹/g")}>
@@ -630,6 +678,12 @@ function LineEditor({
 type StockShort = { none: boolean; left: number; need: number; weighed: boolean };
 
 const typeName = (id: string, lang: "en" | "hi") => billTypeLabel(id, lang);
+
+/** is this line priced (bhav + making) × weight? A 999 Murti line is unless MRP is chosen */
+function lineByWeight(l: DraftLine): boolean {
+  const m = priceMode(l.type);
+  return m === "weight" || (m === "either" && !l.mrp);
+}
 
 /* past customers: typing a name (or mobile) shows people who bought before; a tap fills name + mobile */
 function PastCustomers({ name, mobile, onPick }: { name: string; mobile: string; onPick: (c: CustomerHit) => void }) {

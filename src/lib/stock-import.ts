@@ -1,9 +1,9 @@
 /**
- * Bulk "add stock" from an Excel (.xlsx) or CSV sheet. The first row holds the column
+ * Bulk "add stock" from an Excel (.xlsx) sheet (a CSV still reads too). The first row holds the column
  * names (the template's names; a few common other spellings are accepted too).
  */
 import { priceMode } from "./billing";
-import { purityFrom } from "./segments";
+import { purityFrom, purityOptions, stockSegments } from "./segments";
 import type { BillType } from "./billing";
 
 export type ImportField =
@@ -30,28 +30,35 @@ export const IMPORT_COLUMNS: { field: ImportField; names: string[]; example: str
   { field: "item", names: ["Item", "Product", "Category"], example: "Ladies Kada" },
   { field: "design", names: ["Design", "Name", "Name / design"], example: "Plain" },
   { field: "pcs", names: ["Pcs", "Pieces", "Qty", "Quantity"], example: "2" },
-  { field: "net", names: ["Net Weight", "Net Wt", "Net", "Weight"], example: "25.500" },
+  { field: "net", names: ["Net Weight (g)", "Net Weight", "Net Wt", "Net", "Weight"], example: "25.500" },
   { field: "purity", names: ["Purity", "Tunch", "Purity %"], example: "92.5" },
-  { field: "labour", names: ["Labour", "Labour Per Gram", "Sil+"], example: "25" },
+  { field: "labour", names: ["Making / Labour (₹ per g)", "Labour", "Making", "Labour Per Gram", "Making Per Gram", "Sil+"], example: "25" },
   { field: "supplier", names: ["Supplier", "Party", "Bought From"], example: "Ramesh Silver" },
   { field: "pdate", names: ["Purchase Date", "Date"], example: "14/12/2026" },
   { field: "pbill", names: ["Purchase Bill No", "Bill No"], example: "A-101" },
-  { field: "prate", names: ["Purchase Rate", "PR", "Purchase Rate Per Gram"], example: "152" },
-  { field: "plabour", names: ["Purchase Labour", "PL"], example: "10" },
-  { field: "pprice", names: ["Purchase Price", "Cost"], example: "" },
-  { field: "sale", names: ["Sale Price", "MRP", "Selling Price"], example: "" },
+  { field: "prate", names: ["Purchase Rate (₹ per g)", "Purchase Rate", "PR", "Purchase Rate Per Gram"], example: "152" },
+  { field: "plabour", names: ["Purchase Labour (₹ per g)", "Purchase Labour", "PL"], example: "10" },
+  { field: "pprice", names: ["Purchase Price (₹ per pc)", "Purchase Price", "Cost"], example: "" },
+  { field: "sale", names: ["MRP (₹ per pc)", "Sale Price", "MRP", "Selling Price"], example: "" },
   { field: "tag", names: ["Tag", "Tag No", "Barcode"], example: "" },
   { field: "note", names: ["Note", "Remarks"], example: "" },
 ];
 
-export const TEMPLATE_NOTES = [
-  "Type: 92.5, MRP Jewellery, Gifting, Zewar, 999 Murti, Bartan, Gold Foil or Silver Coin",
-  "Net Weight in grams (total of all pieces); Labour = making ₹ per gram, sale = (bhav + making) × weight (prints as Sil+)",
-  "Purity: 92.5, 999, 60-70, 70-80, 80-90 or 90-100",
-  "Purchase Rate and Purchase Labour = ₹ per gram (a per-kg rate like 152000 also works); leave Purchase Price empty to work it out",
-  "MRP Jewellery, Gifting and Gold Foil rows (and a 999 Murti sold at MRP): fill Pcs, Purchase Price and Sale Price (both ₹ per piece); weight not needed",
-  "Tag empty = next tag number automatically",
-];
+/** what to write in each column, in plain words (the template's "How to fill" sheet and the screen) */
+export function templateNotes(): string[] {
+  const segs = stockSegments();
+  const mrp = segs.filter((x) => x.price === "mrp").map((x) => x.en);
+  const either = segs.filter((x) => x.price === "either").map((x) => x.en);
+  return [
+    `Type: ${segs.map((x) => x.en).join(", ")}`,
+    "Net Weight in grams (total of all pieces). Making / Labour = ₹ per gram; sale = (bhav + making) × weight",
+    `Purity: ${purityOptions().map((o) => o.label).join(", ")}`,
+    "Purchase Rate and Purchase Labour = ₹ per gram",
+    `${[...mrp, ...either.map((x) => `${x} sold at MRP`)].join(", ") || "MRP items"}: fill Pcs, Purchase Price and MRP (both ₹ per piece), leave the weight empty`,
+    ...(either.length ? [`${either.join(", ")} sold by weight: fill Net Weight and leave MRP empty`] : []),
+    "Tag empty = next tag number automatically",
+  ];
+}
 
 const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9+]/g, "");
 
@@ -60,6 +67,8 @@ for (const c of IMPORT_COLUMNS) for (const n of c.names) NAME_TO_FIELD.set(key(n
 
 export function typeFromText(v: string): BillType | null {
   const k = key(v);
+  const own = stockSegments().find((x) => k !== "" && (key(x.en) === k || key(x.id) === k || (x.hi && x.hi.replace(/\s/g, "") === v.replace(/\s/g, ""))));
+  if (own) return own.id;
   if (k === "" || k === "925" || k === "sterling" || k === "925sterling" || k === "silver925") return "925";
   if (k.startsWith("gift") || k === "germansilver" || k === "frame" || k === "frames") return "gifting";
   if (k === "jhewar" || k === "jewar" || k === "zewar" || k === "zewarjewellery") return "jhewar";
@@ -192,7 +201,7 @@ export function sheetToRows(table: Cell[][]): ImportResult {
 
     const type = typeFromText(text(get("type")));
     if (!type) {
-      bad(`type "${text(get("type"))}" is not one of the segments (92.5, MRP Jewellery, Gifting, Zewar, 999 Murti, Bartan, Gold Foil, Silver Coin)`);
+      bad(`type "${text(get("type"))}" is not one of the segments (${stockSegments().map((x) => x.en).join(", ")})`);
       continue;
     }
     const category = text(get("item"));
@@ -246,7 +255,7 @@ export function sheetToRows(table: Cell[][]): ImportResult {
     if (priceMode(type) === "mrp" || (priceMode(type) === "either" && !(nums.net && nums.net > 0) && nums.sale)) {
       // prices per piece; counted by pieces
       if (!nums.sale || nums.sale <= 0) {
-        bad("this row is sold at MRP: it needs a Sale Price");
+        bad("this row is sold at MRP: it needs the MRP (₹ per pc)");
         continue;
       }
       const total = r2(nums.sale * pcs);
@@ -286,20 +295,72 @@ export function sheetToRows(table: Cell[][]): ImportResult {
       purchaseLabourG: nums.plabour ?? null,
       purchasePrice: nums.pprice && nums.pprice > 0 ? nums.pprice : null,
       purchasePriceManual: Boolean(nums.pprice && nums.pprice > 0),
-      fixedSalePrice: nums.sale && nums.sale > 0 ? nums.sale : null,
+      fixedSalePrice: null,
     });
   }
   if (!rows.length && !errors.length) errors.push("No stock rows under the column names.");
   return { rows, errors, unknownColumns };
 }
 
-/** the template as CSV (opens in Excel): column names, one example row, then notes */
-export function templateCsv(): string {
-  const q = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  const lines = [
-    IMPORT_COLUMNS.map((c) => q(c.names[0])).join(","),
-    IMPORT_COLUMNS.map((c) => q(c.example)).join(","),
-    IMPORT_COLUMNS.map((c) => q(c.field === "type" ? "MRP" : c.field === "item" ? "Payal" : c.field === "pcs" ? "10" : c.field === "supplier" ? "Delhi Traders" : c.field === "pprice" ? "450" : c.field === "sale" ? "799" : "")).join(","),
+type TemplateCell = string | number | null;
+
+/** example rows: a 92.5 item by weight and an MRP item by pieces */
+function exampleRows(): (string | number)[][] {
+  const segs = stockSegments();
+  const weight = segs.find((x) => x.price === "weight")?.en ?? "92.5";
+  const mrp = segs.find((x) => x.price === "mrp")?.en ?? "MRP Jewellery";
+  const pick = (f: ImportField, w: string | number, m: string | number) => (f === "type" ? [weight, mrp] : [w, m]);
+  const ex: Record<ImportField, [string | number, string | number]> = {
+    type: ["", ""],
+    item: ["Ladies Kada", "Payal"],
+    design: ["Plain", ""],
+    pcs: [2, 10],
+    net: [25.5, ""],
+    purity: ["92.5", ""],
+    labour: [25, ""],
+    supplier: ["Ramesh Silver", "Delhi Traders"],
+    pdate: ["14/12/2026", "14/12/2026"],
+    pbill: ["A-101", ""],
+    prate: [152, ""],
+    plabour: [10, ""],
+    pprice: ["", 450],
+    sale: ["", 799],
+    tag: ["", ""],
+    note: ["", ""],
+  };
+  const out: (string | number)[][] = [[], []];
+  for (const c of IMPORT_COLUMNS) {
+    const [w, m] = pick(c.field, ex[c.field][0], ex[c.field][1]);
+    out[0].push(w);
+    out[1].push(m);
+  }
+  return out;
+}
+
+const cellOf = (v: string | number): TemplateCell => (v === "" ? null : v);
+
+/**
+ * The Excel template: sheet 1 "Stock" to fill (the column names, nothing else),
+ * sheet 2 "Example" filled in, sheet 3 "How to fill". Only sheet 1 is read back.
+ */
+export function templateSheets() {
+  const head = IMPORT_COLUMNS.map((c) => ({ value: c.names[0], type: String, fontWeight: "bold" as const, backgroundColor: "#E8EAF6", wrap: true, alignVertical: "center" as const, height: 32 }));
+  const columns = IMPORT_COLUMNS.map((c) => ({ width: Math.max(12, Math.min(26, c.names[0].length + 2)) }));
+  const help: TemplateCell[][] = [
+    ["How to fill the Stock sheet"],
+    [null],
+    ...templateNotes().map((n) => ["• " + n]),
+    ["• One row = one stock entry = one tag. Keep the first row (column names) as it is."],
+    ["• See the Example sheet. Then save the file and choose it in the app."],
   ];
-  return "﻿" + lines.join("\r\n") + "\r\n";
+  return [
+    { sheet: "Stock", data: [head], columns, stickyRowsCount: 1 },
+    { sheet: "Example", data: [head, ...exampleRows().map((r) => r.map(cellOf))], columns, stickyRowsCount: 1 },
+    { sheet: "How to fill", data: help, columns: [{ width: 110 }] },
+  ];
+}
+
+/** the template's two example rows under its column names (tests read it back like a filled sheet) */
+export function templateTable(): (string | number | null)[][] {
+  return [IMPORT_COLUMNS.map((c) => c.names[0]), ...exampleRows().map((r) => r.map((v) => (v === "" ? null : v)))];
 }

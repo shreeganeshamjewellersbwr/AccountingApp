@@ -63,6 +63,8 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
           discount: s(l.discount),
           itemId: l.itemId,
           tag: l.tag,
+          // a 999 Murti billed without weight was sold at MRP
+          mrp: !(Number(l.weight) > 0),
         })),
       },
     };

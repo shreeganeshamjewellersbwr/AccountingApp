@@ -1,14 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { dateFrom, parseCsv, purityFrom, sheetToRows, templateCsv, typeFromText } from "./stock-import";
+import { dateFrom, parseCsv, purityFrom, sheetToRows, templateSheets, templateTable, typeFromText } from "./stock-import";
+import { DEFAULT_SEGMENTS, setRegistry } from "./segments";
 
 describe("stock import", () => {
   it("reads the template back", () => {
-    const { rows, errors } = sheetToRows(parseCsv(templateCsv()));
+    const { rows, errors } = sheetToRows(templateTable());
     expect(errors).toEqual([]);
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ type: "925", category: "Ladies Kada", pcs: 2, grossWt: 25.5, purity: 92.5, labour: 25, purchaseRateKg: 152000, purchaseDate: "2026-12-14", tagAuto: true });
     // MRP: per-piece prices become totals for the entry
     expect(rows[1]).toMatchObject({ type: "mrp", pcs: 10, grossWt: 0, fixedSalePrice: 7990, labour: 7990, labourType: "fixed", purchasePrice: 4500, purchasePriceManual: true });
+  });
+  it("makes an Excel template whose Stock sheet has only the column names", () => {
+    const [stock, example, help] = templateSheets();
+    expect(stock.sheet).toBe("Stock");
+    expect(stock.data).toHaveLength(1);
+    expect(example.data).toHaveLength(3);
+    expect(help.sheet).toBe("How to fill");
+    const names = stock.data[0].map((c) => (c && typeof c === "object" && "value" in c ? c.value : null));
+    expect(sheetToRows([names, ["92.5", "Kada", null, null, 10]]).errors).toEqual([]);
+  });
+  it("knows a segment made in Settings", () => {
+    setRegistry({ segments: [...DEFAULT_SEGMENTS, { id: "silver-payal", en: "Silver Payal", hi: "", price: "weight", tag: "SP-", active: true, sort: 20 }] });
+    expect(typeFromText("Silver Payal")).toBe("silver-payal");
+    setRegistry({ segments: DEFAULT_SEGMENTS });
   });
   it("handles quotes, commas and other column spellings", () => {
     const csv = 'product,net wt,tunch,PR\n"Kada, heavy",10,92.5,"2,60,000"\n';
@@ -22,7 +37,7 @@ describe("stock import", () => {
     expect(errors).toEqual([
       'Row 2: type "Plastic" is not one of the segments (92.5, MRP Jewellery, Gifting, Zewar, 999 Murti, Bartan, Gold Foil, Silver Coin)',
       "Row 3: Net Weight is empty",
-      "Row 4: this row is sold at MRP: it needs a Sale Price",
+      "Row 4: this row is sold at MRP: it needs the MRP (₹ per pc)",
     ]);
   });
   it("knows the types and dates", () => {

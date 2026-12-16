@@ -9,8 +9,8 @@ import { saveItem, uploadItemPhoto, type ItemInputType } from "@/app/actions/ite
 import { Chip } from "@/components/client-ui";
 import { ProductPicker } from "@/components/product-picker";
 import { useLang, useT } from "@/components/lang";
-import { AffixInput, Button, Card, Field, Input, Row, Textarea, cn } from "@/components/ui";
-import { num, purchaseBasis, purchasePrice, salePrice, weights, type PricingBasis } from "@/lib/calc";
+import { AffixInput, Button, Card, Field, Input, Row, cn } from "@/components/ui";
+import { num, purchaseBasis, purchasePrice, weights, type PricingBasis } from "@/lib/calc";
 import { isMrpItem, priceMode, type BillType } from "@/lib/billing";
 import { purityOptions, stockSegments } from "@/lib/segments";
 import { coinGrams } from "@/lib/products";
@@ -101,8 +101,9 @@ export function ItemForm(p: Props) {
   const [pLabour, setPLabour] = useState(s(i.purchaseLabourG));
   const [pPriceManual, setPPriceManual] = useState(Boolean(i.purchasePriceManual));
   const [pPrice, setPPrice] = useState(s(i.purchasePrice));
-  const [fixed, setFixed] = useState(s(i.fixedSalePrice));
-  const [note, setNote] = useState(i.note ?? "");
+  // no box for these any more: an older entry keeps what it had
+  const fixed = p.mode === "edit" ? s(i.fixedSalePrice) : "";
+  const note = i.note ?? "";
   const [photoUrl, setPhotoUrl] = useState(i.photoUrl ?? null);
   const [thumbUrl, setThumbUrl] = useState(i.thumbUrl ?? null);
 
@@ -117,24 +118,11 @@ export function ItemForm(p: Props) {
   const mrpTotal = num(mrpSale) * pieces;
   // 92.5 is bought and sold on net weight × (rate + labour)
   const costBasis = purchaseBasis(type, p.basis);
-  const sale = salePrice(
-    {
-      netWt: net,
-      fineWt: fine,
-      labourType,
-      labour: num(labour),
-      stoneCharge: isMrp ? 0 : num(i.stoneCharge ?? 0),
-      fixedSalePrice: isMrp ? (mrpTotal > 0 ? mrpTotal : null) : num(fixed) > 0 ? num(fixed) : null,
-    },
-    p.rateKg,
-    costBasis,
-  );
   const autoCost =
     num(pRate) > 0
       ? purchasePrice({ netWt: net, fineWt: fine, purchaseRateKg: num(pRate) * 1000, purchaseLabourG: num(pLabour) }, costBasis)
       : null;
   const cost = isMrp ? (num(mrpCost) > 0 ? num(mrpCost) * pieces : null) : pPriceManual ? (num(pPrice) > 0 ? num(pPrice) : null) : autoCost;
-  const profit = cost != null ? sale.total - cost : null;
 
   function pickType(next: BillType) {
     if (next === type) return;
@@ -263,8 +251,6 @@ export function ItemForm(p: Props) {
         setPcs("1");
         setSize("");
         setNetIn("");
-        setFixed("");
-        setNote("");
         setPPrice("");
         setPPriceManual(false);
         setPhotoUrl(null);
@@ -342,14 +328,31 @@ export function ItemForm(p: Props) {
                 ))}
               </div>
               {mode === "either" && (
-                <div role="radiogroup" aria-label={t("Sold by", "कैसे बिकेगा")} className="mb-3 flex flex-wrap items-center gap-1.5">
-                  <span className="mr-1 text-[13px] font-medium text-ink-2">{t("Sold by", "कैसे बिकेगा")}:</span>
-                  <Chip active={!murtiMrp} onClick={() => setMurtiMrp(false)}>
-                    {t("Weight (bhav + making)", "वज़न (भाव + मेकिंग)")}
-                  </Chip>
-                  <Chip active={murtiMrp} onClick={() => setMurtiMrp(true)}>
-                    {t("MRP (price per piece)", "MRP (प्रति पीस कीमत)")}
-                  </Chip>
+                <div className="mb-4">
+                  <div className="mb-1.5 text-[14px] font-semibold text-ink">{t("How will this murti be sold?", "यह मूर्ति कैसे बिकेगी?")}</div>
+                  <div role="radiogroup" aria-label={t("Sold by", "कैसे बिकेगा")} className="grid grid-cols-2 gap-2 sm:max-w-md">
+                    {(
+                      [
+                        [false, t("By weight", "वज़न से"), t("(bhav + making) × weight", "(भाव + मेकिंग) × वज़न")],
+                        [true, "MRP", t("fixed price per piece", "प्रति पीस फिक्स कीमत")],
+                      ] as const
+                    ).map(([mrp, title, sub]) => (
+                      <button
+                        key={String(mrp)}
+                        type="button"
+                        role="radio"
+                        aria-checked={murtiMrp === mrp}
+                        onClick={() => setMurtiMrp(mrp)}
+                        className={cn(
+                          "rounded-xl border px-3 py-2.5 text-left transition-all",
+                          murtiMrp === mrp ? "border-ink bg-ink text-white" : "border-line-strong bg-surface text-ink-2 hover:border-ink/30",
+                        )}
+                      >
+                        <div className="text-[15px] font-semibold">{title}</div>
+                        <div className={cn("text-[12px]", murtiMrp === mrp ? "text-white/75" : "text-muted")}>{sub}</div>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
               <ProductPicker
@@ -510,21 +513,6 @@ export function ItemForm(p: Props) {
               </Card>
             )}
 
-            {/* extra */}
-            <Card className="p-4 sm:p-5">
-              <SectionTitle>{t("More", "और")}</SectionTitle>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field
-                  label={t("Fixed sale price ₹", "फिक्स बिक्री कीमत ₹")}
-                  hint={t("If filled, used instead of the rate-based price (utensils, gifts)", "भरने पर भाव वाली कीमत की जगह यही लगेगी (बर्तन, गिफ़्ट)")}
-                >
-                  <AffixInput prefix="₹" inputMode="decimal" value={fixed} onChange={(e) => setFixed(dec(e.target.value))} placeholder={t("Optional", "वैकल्पिक")} />
-                </Field>
-                <Field label={t("Note", "नोट")}>
-                  <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className="min-h-11" />
-                </Field>
-              </div>
-            </Card>
           </>
         )}
       </div>
@@ -565,46 +553,6 @@ export function ItemForm(p: Props) {
             </div>
           </Card>
         )}
-
-        {/* what it sells for at today's rate */}
-        <Card className="overflow-hidden">
-          <div className="border-b border-line px-5 py-3">
-            <div className="text-[12px] text-muted">{t("Sale at today’s rate", "आज के भाव पर बिक्री")}</div>
-            <div className="num text-[14px] font-semibold">{isMrp ? "MRP" : p.rateKg > 0 ? `₹${Math.round(p.rateKg / 10) / 100}/g` : t("Rate not entered", "भाव नहीं डाला")}</div>
-          </div>
-          <div className="px-5 py-3">
-            {sale.fixed || isMrp ? (
-              <Row label={isMrp ? t(`MRP × ${pieces} pcs`, `MRP × ${pieces} पीस`) : t("Fixed price", "फिक्स कीमत")} value={rs(sale.total)} />
-            ) : (
-              <>
-                <Row
-                  label={costBasis === "net" ? t("Silver (net × rate)", "चाँदी (नेट × भाव)") : t("Silver (fine × rate)", "चाँदी (फाइन × भाव)")}
-                  value={rs(sale.silver)}
-                />
-                <Row label={t("Labour (Sil+)", "मज़दूरी (Sil+)")} value={rs(sale.labour)} />
-              </>
-            )}
-            <div className="mt-2 flex items-baseline justify-between rounded-xl bg-brand-50 px-3 py-2.5">
-              <span className="text-[14px] font-medium text-brand">{t("Sale price", "बिक्री कीमत")}</span>
-              <span className="num font-display text-[22px] font-semibold text-brand">{rs(sale.total)}</span>
-            </div>
-            {p.isOwner && (p.rateKg > 0 || sale.fixed || isMrp) && (
-              <Row
-                label={t("Profit", "मुनाफ़ा")}
-                value={
-                  <span className={cn(profit == null || sale.total <= 0 ? "text-muted" : profit >= 0 ? "text-success" : "text-danger")}>
-                    {profit != null && sale.total > 0 ? rs(profit) : "—"}
-                  </span>
-                }
-              />
-            )}
-            {p.rateKg <= 0 && !sale.fixed && !isMrp && (
-              <p className="mt-2 text-[12px] text-muted">
-                {t("Set today’s rate in Reports → Rates to see the sale price.", "बिक्री कीमत देखने के लिए रिपोर्ट → भाव में आज का भाव डालें।")}
-              </p>
-            )}
-          </div>
-        </Card>
 
         <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mt-3 flex gap-2 rounded-2xl border border-line bg-surface p-2 shadow-[var(--shadow-lift)] lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
           <Button type="submit" className="flex-1" size="lg" disabled={pending || uploading}>
