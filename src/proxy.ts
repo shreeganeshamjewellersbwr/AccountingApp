@@ -7,6 +7,8 @@ import { SESSION_COOKIE, verifySession } from "@/lib/session-token";
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  // the shop website reads the stock list without logging in (read-only, no costs)
+  if (pathname.startsWith("/api/public/")) return NextResponse.next();
   const session = await verifySession(request.cookies.get(SESSION_COOKIE)?.value);
 
   if (pathname === "/login") {
