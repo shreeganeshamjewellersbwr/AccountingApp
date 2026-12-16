@@ -12,8 +12,11 @@ import { loadRate } from "@/server/settings";
  * Only what a customer may see: item, design, segment, purity, weight and sale price.
  * Never the purchase price, supplier, purchase bill or notes.
  */
-export async function GET() {
+export async function GET(req: Request) {
   const db = await getDb();
+  // photos kept in the database are shared through the public photo route, as full links
+  const origin = new URL(req.url).origin;
+  const pic = (u: string | null) => (!u ? null : u.startsWith("/api/photos/") ? `${origin}/api/public/photo/${u.slice(12)}` : u);
   const [, rate, rows] = await Promise.all([
     loadRegistry(db),
     loadRate(db),
@@ -69,8 +72,8 @@ export async function GET() {
         weightTotal: mrp ? null : r3(wtLeft),
         makingPerG,
         price: priceEach ?? todayPriceEach,
-        photo: it.photoUrl,
-        thumb: it.thumbUrl,
+        photo: pic(it.photoUrl),
+        thumb: pic(it.thumbUrl),
       },
     ];
   });
