@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { LangProvider } from "@/components/lang";
+import { RegistryProvider } from "@/components/registry-provider";
+import { allSegments, purityOptions } from "@/lib/segments";
 import { asLang } from "@/lib/i18n";
 import { requireUser } from "@/server/auth";
 import { getBill } from "@/server/bills";
@@ -25,6 +27,7 @@ async function ReceiptData({
   const paper = (["58", "80", "a5"].includes(settings.paperSize) ? settings.paperSize : "58") as "58" | "80" | "a5";
   return (
     <LangProvider lang={user.lang}>
+      <RegistryProvider segments={allSegments()} purity={purityOptions()}>
       <Receipt
         bill={{
           id: bill.id,
@@ -61,6 +64,7 @@ async function ReceiptData({
         printLang={asLang(settings.printLang)}
         auto={sp.auto === "1"}
       />
+      </RegistryProvider>
     </LangProvider>
   );
 }

@@ -7,6 +7,8 @@ import { OWNER_LABEL_FIELDS, parseLabelFields } from "@/lib/label-fields";
 import { getDb } from "@/db";
 import { items } from "@/db/schema";
 import { LangProvider } from "@/components/lang";
+import { RegistryProvider } from "@/components/registry-provider";
+import { allSegments, purityOptions } from "@/lib/segments";
 import { asLang } from "@/lib/i18n";
 import { requireUser } from "@/server/auth";
 import { loadSettings } from "@/server/settings";
@@ -44,6 +46,7 @@ async function LabelsData({ searchParams }: { searchParams: PageProps<"/print/la
 
   return (
     <LangProvider lang={user.lang}>
+      <RegistryProvider segments={allSegments()} purity={purityOptions()}>
       <PrintLabels
         items={rows}
         template={template}
@@ -53,6 +56,7 @@ async function LabelsData({ searchParams }: { searchParams: PageProps<"/print/la
         priceCode={user.isOwner ? settings.priceCode : ""}
         printLang={asLang(settings.printLang)}
       />
+      </RegistryProvider>
     </LangProvider>
   );
 }

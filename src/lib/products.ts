@@ -1,4 +1,3 @@
-import type { BillType } from "./billing";
 import type { Lang } from "./i18n";
 
 type P = { en: string; hi: string };
@@ -196,8 +195,8 @@ const COINS: P[] = [
 /** typed on the bill only */
 const REPAIR: P[] = [P("Repairing", "रिपेयरिंग"), P("Other value", "अन्य")];
 
-/** starting product list for each segment; the shop adds its own from the bill screen */
-export const PRESET_PRODUCTS: Record<BillType, P[]> = {
+/** ready-made item lists of the first segments; new segments start empty and the shop adds its own */
+export const PRESET_PRODUCTS: Record<string, P[]> = {
   "925": STERLING,
   mrp: MRP_JEWELLERY,
   gifting: GIFTING,
@@ -245,7 +244,7 @@ const OLD_NAMES: P[] = [
 export type ProductOption = { name: string; label: string; custom: boolean };
 
 /** presets + the shop's own products for one type, shown in the viewer's language */
-export function productOptions(type: BillType, extra: string[], lang: Lang): ProductOption[] {
+export function productOptions(type: string, extra: string[], lang: Lang): ProductOption[] {
   const presets = PRESET_PRODUCTS[type] ?? [];
   const seen = new Set(presets.map((p) => p.en.toLowerCase()));
   return [
@@ -255,6 +254,9 @@ export function productOptions(type: BillType, extra: string[], lang: Lang): Pro
       .map((e) => ({ name: e, label: e, custom: true })),
   ];
 }
+
+/** ready-made items of a segment (none for segments made in Settings) */
+export const presetsOf = (type: string): P[] => PRESET_PRODUCTS[type] ?? [];
 
 /** display name of a stored product (presets are stored in English) */
 export function productLabel(name: string, lang: Lang) {

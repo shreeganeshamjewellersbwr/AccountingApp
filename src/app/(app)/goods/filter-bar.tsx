@@ -6,7 +6,7 @@ import { LoaderCircle, Search, X } from "lucide-react";
 import { Segmented } from "@/components/client-ui";
 import { useLang, useT } from "@/components/lang";
 import { Input, Select } from "@/components/ui";
-import { STOCK_TYPES } from "@/lib/billing";
+import { stockSegments } from "@/lib/segments";
 
 export function GoodsFilterBar({
   q,
@@ -90,9 +90,9 @@ export function GoodsFilterBar({
         />
         <Select value={type} onChange={(e) => go({ type: e.target.value, category: "" })} className="h-[38px] w-32 text-[13.5px]">
           <option value="">{t("All types", "सभी प्रकार")}</option>
-          {STOCK_TYPES.map((b) => (
+          {stockSegments().map((b) => (
             <option key={b.id} value={b.id}>
-              {b[lang]}
+              {b[lang] || b.en}
             </option>
           ))}
         </Select>

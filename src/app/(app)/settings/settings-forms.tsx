@@ -10,7 +10,7 @@ import { addUser, changeMyPin, resetUserPin, saveSettings, updateUser } from "@/
 import { Dialog, Segmented } from "@/components/client-ui";
 import { useT } from "@/components/lang";
 import { AffixInput, Badge, Button, Card, CardHeader, Field, Input, Select, Textarea, cn } from "@/components/ui";
-import { PURITY_PRESETS, purityLabel } from "@/lib/calc";
+import { purityLabel, purityPresets } from "@/lib/calc";
 import { LANG_NAMES, type Lang } from "@/lib/i18n";
 import { PIN_LENGTH, cleanPin } from "@/lib/pin-rules";
 
@@ -110,14 +110,14 @@ export function ShopSettingsForm({ initial }: { initial: S }) {
         <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 sm:p-5">
           <Field
             label={t("Next tag number", "अगला टैग नंबर")}
-            hint={`${t("Next tag", "अगला टैग")}: S-${String(s.tagSeq).padStart(4, "0")} · M- · G- · J- · MT- · B- · GF- · C-`}
+            hint={t(`Next number ${String(s.tagSeq).padStart(4, "0")} · letters come from each segment`, `अगला नंबर ${String(s.tagSeq).padStart(4, "0")} · अक्षर हर सेगमेंट से`)}
             className="col-span-2 sm:col-span-1"
           >
             <Input inputMode="numeric" value={String(s.tagSeq)} onChange={(e) => set("tagSeq", Number(e.target.value.replace(/\D/g, "")) || 1)} className="num" />
           </Field>
           <Field label={t("Default purity", "डिफ़ॉल्ट टंच")}>
             <Select value={String(s.defaultPurity)} onChange={(e) => set("defaultPurity", Number(e.target.value))}>
-              {Array.from(new Set<number>([...PURITY_PRESETS, s.defaultPurity])).map((p) => (
+              {Array.from(new Set<number>([...purityPresets(), s.defaultPurity])).map((p) => (
                 <option key={p} value={p}>
                   {purityLabel(p)}
                 </option>

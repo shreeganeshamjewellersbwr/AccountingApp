@@ -4,6 +4,8 @@ import { Settings } from "lucide-react";
 import { BottomNav, BottomNavFallback, TopNav, TopNavFallback } from "@/components/shell/nav";
 import { UserMenu } from "@/components/shell/user-menu";
 import { LangProvider } from "@/components/lang";
+import { RegistryProvider } from "@/components/registry-provider";
+import { allSegments, purityOptions } from "@/lib/segments";
 import { BrandMark } from "@/components/shell/brand-mark";
 import { PageSkeleton, Skeleton } from "@/components/ui";
 import { makeT, type T } from "@/lib/i18n";
@@ -94,9 +96,11 @@ async function Shell({ children }: { children: React.ReactNode }) {
   const lang = user?.lang ?? "en";
   return (
     <LangProvider lang={lang}>
-      <Frame user={user} shopName={settings.shopName} address={settings.address} t={makeT(lang)}>
-        {children}
-      </Frame>
+      <RegistryProvider segments={allSegments()} purity={purityOptions()}>
+        <Frame user={user} shopName={settings.shopName} address={settings.address} t={makeT(lang)}>
+          {children}
+        </Frame>
+      </RegistryProvider>
     </LangProvider>
   );
 }

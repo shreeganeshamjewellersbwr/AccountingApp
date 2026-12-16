@@ -11,6 +11,7 @@
  */
 
 import { labourPerGram } from "./billing";
+import { purityOptions } from "./segments";
 
 export type PricingBasis = "fine" | "net";
 export type LabourType = "per_gram" | "fixed";
@@ -94,21 +95,13 @@ export function purchaseBasis(type: string | undefined, basis: PricingBasis): Pr
   return labourPerGram(type) ? "net" : basis;
 }
 
-/** the shop's purity choices (a label only: price is on net weight). Ranges are kept as their middle value. */
-export const PURITY_OPTIONS = [
-  { value: 92.5, label: "92.5" },
-  { value: 99.9, label: "999" },
-  { value: 65, label: "60–70" },
-  { value: 75, label: "70–80" },
-  { value: 85, label: "80–90" },
-  { value: 95, label: "90–100" },
-] as const;
-export const PURITY_PRESETS = PURITY_OPTIONS.map((o) => o.value);
+/** the shop's purity choices (edited in Settings) */
+export const purityPresets = () => purityOptions().map((o) => o.value);
 
 /** how a purity is shown: 92.5, 999, or its range ("60–70") */
 export function purityLabel(p: number | null | undefined): string {
   const v = num(p);
-  return PURITY_OPTIONS.find((o) => o.value === v)?.label ?? `${v}`;
+  return purityOptions().find((o) => o.value === v)?.label ?? `${v}`;
 }
 
 /** ₹/kg → ₹/g, shown next to the rate */

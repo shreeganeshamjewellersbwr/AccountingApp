@@ -3,6 +3,7 @@
  * names (the template's names; a few common other spellings are accepted too).
  */
 import { priceMode } from "./billing";
+import { purityFrom } from "./segments";
 import type { BillType } from "./billing";
 
 export type ImportField =
@@ -70,18 +71,7 @@ export function typeFromText(v: string): BillType | null {
   return null;
 }
 
-/** "92.5", "999", "60-70" (a range is kept as its middle) or a plain % */
-export function purityFrom(v: string): number | null {
-  const s = v.replace(/%/g, "").trim();
-  if (!s) return null;
-  const range = s.match(/^(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)$/i);
-  if (range) return (Number(range[1]) + Number(range[2])) / 2;
-  const n = Number(s);
-  if (!Number.isFinite(n) || n <= 0) return null;
-  if (n === 999) return 99.9;
-  if (n === 925) return 92.5;
-  return n;
-}
+export { purityFrom };
 
 type Cell = string | number | boolean | Date | null | undefined;
 

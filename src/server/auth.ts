@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
+import { loadRegistry } from "./registry";
 import { SESSION_COOKIE, SESSION_HOURS, signSession, verifySession, type SessionClaims } from "@/lib/session-token";
 
 import { asLang, makeT, type Lang } from "@/lib/i18n";
@@ -20,10 +21,14 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const claims = await verifySession(token);
   if (!claims) return null;
   const db = await getDb();
-  const [u] = await db
-    .select({ id: users.id, name: users.name, role: users.role, active: users.active, sv: users.sessionVersion, lang: users.lang })
-    .from(users)
-    .where(eq(users.id, claims.uid));
+  // the shop's segments and purity choices are loaded with the user, so every page and action has them
+  const [[u]] = await Promise.all([
+    db
+      .select({ id: users.id, name: users.name, role: users.role, active: users.active, sv: users.sessionVersion, lang: users.lang })
+      .from(users)
+      .where(eq(users.id, claims.uid)),
+    loadRegistry(db),
+  ]);
   if (!u || !u.active || u.sv !== claims.sv) return null;
   const role = u.role === "owner" ? "owner" : "staff";
   return { id: u.id, name: u.name, role, isOwner: role === "owner", lang: asLang(u.lang) };

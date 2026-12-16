@@ -50,6 +50,8 @@ export const settings = pgTable("settings", {
   /** India import duty % added to the international silver price for the live estimate */
   importDuty: pct("import_duty").notNull().default(15),
   extraCategories: jsonb("extra_categories").$type<string[]>().notNull().default([]),
+  /** purity choices shown when adding stock (label only; a range keeps its middle value) */
+  purityOptions: jsonb("purity_options").$type<{ value: number; label: string }[]>().notNull().default([]),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -223,6 +225,19 @@ export const stockMoves = pgTable(
   },
   (t) => [index("stock_moves_item_idx").on(t.itemId), index("stock_moves_bill_idx").on(t.billId)],
 );
+
+/* the shop's segments (edited in Settings); id is stored on items and bill lines and never changes */
+export const segments = pgTable("segments", {
+  id: text("id").primaryKey(),
+  nameEn: text("name_en").notNull(),
+  nameHi: text("name_hi").notNull().default(""),
+  /** weight | mrp | either | amount (see src/lib/segments.ts) */
+  price: text("price").notNull().default("weight"),
+  tagPrefix: text("tag_prefix").notNull().default(""),
+  active: boolean("active").notNull().default(true),
+  sort: integer("sort").notNull().default(0),
+  createdAt: createdAt(),
+});
 
 /* the shop's own products for each bill type (presets live in src/lib/products.ts) */
 export const products = pgTable(

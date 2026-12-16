@@ -10,7 +10,8 @@ import { LanguageToggle } from "@/components/shell/language-toggle";
 import { makeT } from "@/lib/i18n";
 import { loadSettings } from "@/server/settings";
 import { ChangeMyPin, ShopSettingsForm, UserManager } from "./settings-forms";
-import { SegmentsCard } from "./segments-card";
+import { PurityCard, SegmentsCard } from "./segments-card";
+import { allSegments, purityOptions } from "@/lib/segments";
 import { shopProducts } from "@/server/products";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -62,7 +63,8 @@ export default async function SettingsPage() {
           ) : (
             <Card className="px-5 py-6 text-[14px] text-ink-2">{t("Only the owner can change shop settings.", "दुकान की सेटिंग सिर्फ़ मालिक बदल सकते हैं।")}</Card>
           )}
-          {me.isOwner && <SegmentsCard own={own} />}
+          {me.isOwner && <SegmentsCard segments={allSegments()} own={own} />}
+          {me.isOwner && <PurityCard options={purityOptions()} />}
         </div>
         <div className="space-y-4 lg:sticky lg:top-24">
           <Card>

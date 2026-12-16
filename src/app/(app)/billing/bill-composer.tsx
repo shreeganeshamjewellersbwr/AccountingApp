@@ -10,7 +10,8 @@ import { Dialog } from "@/components/client-ui";
 import { ScannerDialog } from "@/components/scanner-dialog";
 import { useLang, useT } from "@/components/lang";
 import { AffixInput, Button, Card, Divider, Field, Input, StepTitle, cn } from "@/components/ui";
-import { BILL_TYPES, billTotals, isStockType, lineCalc, priceMode, soldByWeight, type BillType } from "@/lib/billing";
+import { billSegments } from "@/lib/segments";
+import { billTotals, billTypeLabel, isStockType, lineCalc, priceMode, soldByWeight, type BillType } from "@/lib/billing";
 import { addLineToDraft, blankLine, clearDraft, draftLineFromItem, updateDraft, useDraft, type Draft, type DraftLine } from "@/lib/bill-draft";
 import { ProductPicker } from "@/components/product-picker";
 import { fmtDate, grams, rs } from "@/lib/format";
@@ -529,7 +530,7 @@ function LineEditor({
       <div className="mb-3">
         <div className="mb-1.5 text-[14.5px] font-medium">{t("Type", "प्रकार")}</div>
         <div role="radiogroup" aria-label={t("Type", "प्रकार")} className="flex flex-wrap gap-1.5">
-          {BILL_TYPES.map((b) => (
+          {billSegments().map((b) => (
             <button
               key={b.id}
               type="button"
@@ -543,7 +544,7 @@ function LineEditor({
                 l.type === b.id ? "border-ink bg-ink text-white" : "border-line-strong bg-surface text-ink-2 hover:border-ink/30 hover:text-ink",
               )}
             >
-              {b[lang]}
+              {b[lang] || b.en}
             </button>
           ))}
         </div>
@@ -628,7 +629,7 @@ function LineEditor({
 
 type StockShort = { none: boolean; left: number; need: number; weighed: boolean };
 
-const typeName = (id: string, lang: "en" | "hi") => BILL_TYPES.find((b) => b.id === id)?.[lang] ?? id;
+const typeName = (id: string, lang: "en" | "hi") => billTypeLabel(id, lang);
 
 /* past customers: typing a name (or mobile) shows people who bought before; a tap fills name + mobile */
 function PastCustomers({ name, mobile, onPick }: { name: string; mobile: string; onPick: (c: CustomerHit) => void }) {

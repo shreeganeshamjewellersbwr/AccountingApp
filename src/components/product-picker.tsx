@@ -6,7 +6,7 @@ import { Check, Plus, X } from "lucide-react";
 import { addProduct } from "@/app/actions/products";
 import { useLang, useT } from "@/components/lang";
 import { Field, Input, cn } from "@/components/ui";
-import { BILL_TYPES, type BillType } from "@/lib/billing";
+import { billTypeLabel, type BillType } from "@/lib/billing";
 import { productOptions } from "@/lib/products";
 
 /* product name: pick from the type's list, or type a new one and add it to the list */
@@ -36,7 +36,7 @@ export function ProductPicker({
   const q = value.trim().toLowerCase();
   const shown = !q || selected ? options : options.filter((o) => o.label.toLowerCase().includes(q) || o.name.toLowerCase().includes(q));
   const exact = options.find((o) => o.name.toLowerCase() === q || o.label.toLowerCase() === q);
-  const typeName = BILL_TYPES.find((b) => b.id === type)![lang];
+  const typeName = billTypeLabel(type, lang);
 
   function pick(name: string) {
     onChange(name);

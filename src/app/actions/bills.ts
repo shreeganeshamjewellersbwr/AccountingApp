@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { billLines, bills, items, settings, stockMoves } from "@/db/schema";
-import { BILL_TYPE_IDS, billTotals, lineCalc, rupee } from "@/lib/billing";
+import { billTotals, lineCalc, rupee } from "@/lib/billing";
+import { isBillType } from "@/lib/billing";
 import { cleanMobile, customerKey } from "@/lib/format";
 import { makeT, type T } from "@/lib/i18n";
 import { errorMessage, type ActionResult } from "@/lib/result";
@@ -23,7 +24,7 @@ const billInput = (tt: T) =>
     lines: z
       .array(
         z.object({
-          type: z.enum(BILL_TYPE_IDS),
+          type: z.string().refine(isBillType, "Choose a segment"),
           product: z.string().trim().min(1, tt("Choose a product on every line.", "हर लाइन में प्रोडक्ट चुनें।")).max(80),
           qty: z.number().int(tt("Quantity must be a whole number.", "मात्रा पूरी संख्या हो।")).min(1, tt("Quantity must be at least 1.", "मात्रा कम से कम 1 हो।")).max(10_000),
           weight: z.number().min(0).max(1_000_000),

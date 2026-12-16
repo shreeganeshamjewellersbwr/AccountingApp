@@ -10,8 +10,9 @@ import { Chip } from "@/components/client-ui";
 import { ProductPicker } from "@/components/product-picker";
 import { useLang, useT } from "@/components/lang";
 import { AffixInput, Button, Card, Field, Input, Row, Textarea, cn } from "@/components/ui";
-import { PURITY_OPTIONS, num, purchaseBasis, purchasePrice, salePrice, weights, type PricingBasis } from "@/lib/calc";
-import { STOCK_TYPES, isMrpItem, priceMode, type BillType } from "@/lib/billing";
+import { num, purchaseBasis, purchasePrice, salePrice, weights, type PricingBasis } from "@/lib/calc";
+import { isMrpItem, priceMode, type BillType } from "@/lib/billing";
+import { purityOptions, stockSegments } from "@/lib/segments";
 import { coinGrams } from "@/lib/products";
 import { grams, rs } from "@/lib/format";
 import { compressPhoto } from "@/lib/image-client";
@@ -71,7 +72,7 @@ export function ItemForm(p: Props) {
   const i = p.initial;
   const [pending, start] = useTransition();
   const [uploading, setUploading] = useState(false);
-  const [type, setType] = useState<BillType>(STOCK_TYPES.some((b) => b.id === i.type) ? (i.type as BillType) : "925");
+  const [type, setType] = useState<BillType>(i.type && (p.mode === "edit" || stockSegments().some((b) => b.id === i.type)) ? i.type : (stockSegments()[0]?.id ?? "925"));
   // 999 murti: sold at a price per piece (MRP) or by weight, chosen per item
   const [murtiMrp, setMurtiMrp] = useState(p.mode === "edit" && i.type === "murti" && isMrpItem({ type: "murti", netWt: (i.grossWt ?? 0) - (i.lessWt ?? 0) }));
   const [category, setCategory] = useState(i.category ?? "");
@@ -334,9 +335,9 @@ export function ItemForm(p: Props) {
             <div className="min-w-0 flex-1">
               <SectionTitle required>{t("Type", "प्रकार")}</SectionTitle>
               <div role="radiogroup" aria-label={t("Type", "प्रकार")} className="mb-3 flex flex-wrap gap-1.5">
-                {STOCK_TYPES.map((b) => (
+                {stockSegments().map((b) => (
                   <Chip key={b.id} active={b.id === type} onClick={() => pickType(b.id)}>
-                    {b[lang]}
+                    {b[lang] || b.en}
                   </Chip>
                 ))}
               </div>
@@ -433,13 +434,13 @@ export function ItemForm(p: Props) {
               <div className="mt-4">
                 <div className="mb-1.5 text-[13px] font-medium text-ink-2">{t("Purity (tunch)", "टंच")}</div>
                 <div role="radiogroup" aria-label={t("Purity", "टंच")} className="flex flex-wrap items-center gap-1.5">
-                  {PURITY_OPTIONS.map((o) => (
+                  {purityOptions().map((o) => (
                     <Chip key={o.value} active={num(purity) === o.value} onClick={() => setPurity(String(o.value))}>
                       {o.label}
                     </Chip>
                   ))}
                   {/* an older entry with another purity keeps it */}
-                  {!PURITY_OPTIONS.some((o) => o.value === num(purity)) && num(purity) > 0 && <Chip active>{purity}</Chip>}
+                  {!purityOptions().some((o) => o.value === num(purity)) && num(purity) > 0 && <Chip active>{purity}</Chip>}
                 </div>
                 <p className="mt-2 text-[12.5px] text-muted">{t("Shown on the tag and bill; the price is on net weight.", "टैग और बिल पर दिखेगा; कीमत नेट वज़न पर है।")}</p>
               </div>

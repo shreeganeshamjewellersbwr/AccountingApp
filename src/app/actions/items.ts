@@ -7,8 +7,9 @@ import { getDb } from "@/db";
 import { items, settings } from "@/db/schema";
 import { purchaseBasis, purchasePrice, weights } from "@/lib/calc";
 import { isYmd } from "@/lib/dates";
-import { BILL_TYPE_IDS, isStockType, priceMode } from "@/lib/billing";
-import { PRESET_PRODUCTS } from "@/lib/products";
+import { isStockType, priceMode } from "@/lib/billing";
+import { isBillType } from "@/lib/billing";
+import { presetsOf } from "@/lib/products";
 import { makeT, type T } from "@/lib/i18n";
 import { errorMessage, type ActionResult } from "@/lib/result";
 import { requireOwner, requireUser } from "@/server/auth";
@@ -24,7 +25,7 @@ const itemInput = (t: T) =>
   id: z.number().int().positive().optional(),
   tag: z.string().trim().max(40).default(""),
   tagAuto: z.boolean().default(true),
-  type: z.enum(BILL_TYPE_IDS).default("925"),
+  type: z.string().refine(isBillType, "Choose a segment").default("925"),
   category: z.string().trim().min(1, t("Choose the item", "आइटम चुनें")).max(80),
   name: z.string().trim().max(120).default(""),
   pcs: z.number().int().min(1).max(9999).default(1),
@@ -91,7 +92,7 @@ function entryValues(v: ItemInput, isOwner: boolean, basis: ReturnType<typeof ba
   return {
     type: v.type,
     // a preset typed in Hindi is stored by its English name, like the bill screen does
-    category: PRESET_PRODUCTS[v.type].find((x) => x.en.toLowerCase() === v.category.toLowerCase() || x.hi === v.category)?.en ?? v.category,
+    category: presetsOf(v.type).find((x) => x.en.toLowerCase() === v.category.toLowerCase() || x.hi === v.category)?.en ?? v.category,
     name: v.name,
     pcs: v.pcs,
     size: v.size,
