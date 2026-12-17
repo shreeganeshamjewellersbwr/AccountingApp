@@ -207,24 +207,26 @@ export function Label({
       // This printer starts each page ≈3 mm before the tag's edge, so the 15 mm tag is the bottom 15 mm of the page.
       <div className="label-box flex bg-white text-black" style={{ width: `${t.w}mm`, height: `${t.h}mm`, paddingTop: "3mm" }}>
         {/* front flap */}
-        <div className="flex h-full flex-col items-center justify-center overflow-hidden leading-[1.15]" style={{ marginLeft: "2.5mm", width: "29.5mm" }}>
-          {/* barcode alone on this flap, so nothing reaches the fold */}
-          <div className="flex flex-col items-center">
-            <Code value={item.tag} type={code} className={code === "qr" ? "h-[8mm] w-[8mm] shrink-0" : "h-[7mm]"} />
-            <div className="num mt-[0.3mm] text-[8.5pt] font-black tracking-tight">{item.tag}</div>
+        {/* logo on the left, then the barcode; ≈5 mm spare before the fold */}
+        <div className="flex h-full flex-col items-start justify-center overflow-hidden leading-[1.15]" style={{ marginLeft: "3mm", width: "28.5mm" }}>
+          <div className="flex items-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/sgj-mark-print.png" alt="" className="h-[7.5mm] w-auto shrink-0 object-contain" />
+            <div className="flex flex-col items-center">
+              <Code value={item.tag} type={code} className={code === "qr" ? "ml-[1.5mm] h-[8mm] w-[8mm] shrink-0" : "h-[6.5mm]"} />
+              <div className="num mt-[0.2mm] text-[8pt] font-black tracking-tight">{item.tag}</div>
+            </div>
           </div>
           <div className="num max-w-full truncate text-[7pt] font-extrabold tracking-tight">{front || "\u00a0"}</div>
         </div>
         {/* fold */}
-        <div className="shrink-0" style={{ width: "3mm" }} />
-        {/* back flap: the shop's mark beside the details the customer reads */}
-        <div className="flex h-full items-center justify-center gap-[1.2mm] overflow-hidden" style={{ width: "33mm" }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/sgj-mark-print.png" alt="" className="h-[8.5mm] w-auto shrink-0 object-contain" />
-          <div className="num min-w-0 text-[8.5pt] font-extrabold leading-[1.1]">
-            <div className="truncate text-[9.5pt] font-black">{productLabel(item.category, lang)}</div>
+        <div className="shrink-0" style={{ width: "3.5mm" }} />
+        {/* back flap: what the customer reads, short enough to fit the tag's height */}
+        <div className="flex h-full items-center justify-center overflow-hidden" style={{ width: "33mm" }}>
+          <div className="num min-w-0 max-w-full text-[7.5pt] font-extrabold leading-[1.08]">
+            <div className="truncate text-[8.5pt] font-black">{productLabel(item.category, lang)}</div>
             {isMrp ? (
-              <div className="truncate text-[10pt] font-black">MRP ₹{mrp != null ? inr(mrp) : "—"}</div>
+              <div className="truncate text-[9.5pt] font-black">MRP ₹{mrp != null ? inr(mrp) : "—"}</div>
             ) : (
               <>
                 <div className="truncate">
