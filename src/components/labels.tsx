@@ -208,21 +208,20 @@ export function Label({
       <div className="label-box flex bg-white text-black" style={{ width: `${t.w}mm`, height: `${t.h}mm`, paddingTop: "3mm" }}>
         {/* front flap */}
         <div className="flex h-full flex-col items-center justify-center overflow-hidden leading-[1.15]" style={{ marginLeft: "2.5mm", width: "29.5mm" }}>
-          <div className="flex items-center gap-[0.6mm]">
-            <div className="flex flex-col items-center">
-              <Code value={item.tag} type={code} className={code === "qr" ? "h-[8mm] w-[8mm] shrink-0" : "h-[7mm]"} />
-              <div className="num mt-[0.3mm] text-[8.5pt] font-black tracking-tight">{item.tag}</div>
-            </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/sgj-mark-print.png" alt="" className="h-[9.5mm] w-auto shrink-0 object-contain" />
+          {/* barcode alone on this flap, so nothing reaches the fold */}
+          <div className="flex flex-col items-center">
+            <Code value={item.tag} type={code} className={code === "qr" ? "h-[8mm] w-[8mm] shrink-0" : "h-[7mm]"} />
+            <div className="num mt-[0.3mm] text-[8.5pt] font-black tracking-tight">{item.tag}</div>
           </div>
           <div className="num max-w-full truncate text-[7pt] font-extrabold tracking-tight">{front || "\u00a0"}</div>
         </div>
         {/* fold */}
         <div className="shrink-0" style={{ width: "3mm" }} />
-        {/* back flap */}
-        <div className="flex h-full items-center justify-center overflow-hidden" style={{ width: "33mm" }}>
-          <div className="num max-w-full text-[8.5pt] font-extrabold leading-[1.1]">
+        {/* back flap: the shop's mark beside the details the customer reads */}
+        <div className="flex h-full items-center justify-center gap-[1.2mm] overflow-hidden" style={{ width: "33mm" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/sgj-mark-print.png" alt="" className="h-[8.5mm] w-auto shrink-0 object-contain" />
+          <div className="num min-w-0 text-[8.5pt] font-extrabold leading-[1.1]">
             <div className="truncate text-[9.5pt] font-black">{productLabel(item.category, lang)}</div>
             {isMrp ? (
               <div className="truncate text-[10pt] font-black">MRP ₹{mrp != null ? inr(mrp) : "—"}</div>
