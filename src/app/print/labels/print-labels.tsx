@@ -38,7 +38,8 @@ export function PrintLabels({
 
   // Fine position for label printers: + moves the print down the tag, in mm.
   // Kept on this computer only, since it depends on the printer and the roll.
-  const offsetKey = `sgj-label-offset-${template}`;
+  // v2: offsets saved before the 91 × 18 mm page (made on the wrong paper) start again from 0
+  const offsetKey = `sgj-label-offset-v2-${template}`;
   const canNudge = template !== "a4";
   const [offset, setOffset] = useState(0);
   useEffect(() => {
