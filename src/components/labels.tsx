@@ -30,13 +30,14 @@ export const TEMPLATES: Record<
 > = {
   tag2: {
     name: { en: "Two-sided folding tag (front + back)", hi: "दो तरफ़ा मोड़ने वाला टैग (आगे + पीछे)" },
-    size: { en: "95 × 18 mm, with tail", hi: "95 × 18 mm, पूँछ वाला" },
+    size: { en: "91 × 18 mm, with tail", hi: "91 × 18 mm, पूँछ वाला" },
     hint: {
       en: "Front: barcode, logo, party, PR · Back: item, purity, Sil+, net weight · Tail left blank",
       hi: "आगे: बारकोड, लोगो, पार्टी, PR · पीछे: आइटम, टंच, Sil+, नेट वज़न · पूँछ खाली",
     },
-    page: "@page { size: 95mm 18mm; margin: 0 }",
-    w: 95,
+    // 91 mm: the printer’s widest print; the tag’s text only uses the first 68 mm
+    page: "@page { size: 91mm 18mm; margin: 0 }",
+    w: 91,
     h: 18,
   },
   tag: {

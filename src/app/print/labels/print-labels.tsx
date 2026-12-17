@@ -122,10 +122,10 @@ export function PrintLabels({
         {tr(
           template === "a4"
             ? `In the print dialog set paper size “A4”, margins “None”, scale 100%.`
-            : `In the print dialog set paper size “SGJ Tag” (${t.size.en}), margins “None”, scale 100%. Print too high or low? Use the ↑ ↓ buttons above.`,
+            : `In the print dialog set paper size “${template === "tag2" ? "USER (91 × 18 mm)" : t.size.en}”, margins “None”, scale 100%. Print too high or low? Use the ↑ ↓ buttons above.`,
           template === "a4"
             ? `प्रिंट डायलॉग में पेपर साइज़ “A4” और मार्जिन “कोई नहीं / None” रखें, स्केल 100%।`
-            : `प्रिंट डायलॉग में पेपर साइज़ “SGJ Tag” (${t.size.en}) और मार्जिन “कोई नहीं / None” रखें, स्केल 100%। छपाई ऊपर या नीचे हो तो ऊपर के ↑ ↓ बटन दबाएँ।`,
+            : `प्रिंट डायलॉग में पेपर साइज़ “${template === "tag2" ? "USER (91 × 18 mm)" : t.size.en}” और मार्जिन “कोई नहीं / None” रखें, स्केल 100%। छपाई ऊपर या नीचे हो तो ऊपर के ↑ ↓ बटन दबाएँ।`,
         )}
       </div>
 
