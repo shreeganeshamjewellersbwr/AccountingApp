@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCheck, Printer } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, CheckCheck, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { markLabelsPrinted } from "@/app/actions/labels";
 import { Label, TEMPLATES, type CodeType, type LabelItem, type LabelTemplate } from "@/components/labels";
@@ -35,6 +35,23 @@ export function PrintLabels({
   const [pending, start] = useTransition();
   const [marked, setMarked] = useState(false);
   const t = TEMPLATES[template];
+
+  // Fine position for label printers: + moves the print down the tag, in mm.
+  // Kept on this computer only, since it depends on the printer and the roll.
+  const offsetKey = `sgj-label-offset-${template}`;
+  const canNudge = template !== "a4";
+  const [offset, setOffset] = useState(0);
+  useEffect(() => {
+    const saved = Number(localStorage.getItem(offsetKey));
+    // read once after mount: there is no localStorage on the server
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (Number.isFinite(saved)) setOffset(saved);
+  }, [offsetKey]);
+  function nudge(by: number) {
+    const next = Math.max(-5, Math.min(5, Math.round((offset + by) * 10) / 10));
+    localStorage.setItem(offsetKey, String(next));
+    setOffset(next);
+  }
 
   useEffect(() => {
     const style = document.createElement("style");
@@ -74,7 +91,24 @@ export function PrintLabels({
         <div className="text-[13.5px] text-ink-2">
           {items.length} {tr("labels", "लेबल")} · {t.name[lang]} · <span className="num">{t.size[lang]}</span>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canNudge && (
+            <div className="flex items-center gap-0.5 rounded-lg border border-line px-1 py-0.5">
+              <Button variant="ghost" onClick={() => nudge(-0.5)} aria-label={tr("Move print up", "छपाई ऊपर करें")}>
+                <ArrowUp />
+              </Button>
+              <span className="num min-w-[96px] text-center text-[12.5px] text-ink-2">
+                {offset === 0
+                  ? tr("Position: normal", "जगह: सामान्य")
+                  : offset > 0
+                    ? tr(`${offset} mm lower`, `${offset} mm नीचे`)
+                    : tr(`${-offset} mm higher`, `${-offset} mm ऊपर`)}
+              </span>
+              <Button variant="ghost" onClick={() => nudge(0.5)} aria-label={tr("Move print down", "छपाई नीचे करें")}>
+                <ArrowDown />
+              </Button>
+            </div>
+          )}
           <Button variant="outline" onClick={mark} disabled={pending || marked || !items.length}>
             <CheckCheck /> {marked ? tr("Marked", "मार्क हो गया") : tr("Printed — mark them", "छप गए — मार्क करें")}
           </Button>
@@ -86,8 +120,12 @@ export function PrintLabels({
 
       <div className="no-print mx-auto max-w-3xl px-4 pt-3 text-center text-[12.5px] text-muted">
         {tr(
-          `In the print dialog set paper size “${template === "a4" ? "A4" : t.size.en}”, margins “None”, scale 100%.`,
-          `प्रिंट डायलॉग में पेपर साइज़ “${template === "a4" ? "A4" : t.size.en}” और मार्जिन “कोई नहीं / None” रखें, स्केल 100%।`,
+          template === "a4"
+            ? `In the print dialog set paper size “A4”, margins “None”, scale 100%.`
+            : `In the print dialog set paper size “SGJ Tag” (${t.size.en}), margins “None”, scale 100%. Print too high or low? Use the ↑ ↓ buttons above.`,
+          template === "a4"
+            ? `प्रिंट डायलॉग में पेपर साइज़ “A4” और मार्जिन “कोई नहीं / None” रखें, स्केल 100%।`
+            : `प्रिंट डायलॉग में पेपर साइज़ “SGJ Tag” (${t.size.en}) और मार्जिन “कोई नहीं / None” रखें, स्केल 100%। छपाई ऊपर या नीचे हो तो ऊपर के ↑ ↓ बटन दबाएँ।`,
         )}
       </div>
 
@@ -99,8 +137,14 @@ export function PrintLabels({
         }
       >
         {items.map((it) => (
-          <div key={it.id} className={template === "a4" ? "" : "shadow-[0_4px_14px_-6px_rgb(0_0_0/0.35)] ring-1 ring-black/10 print:shadow-none print:ring-0"}>
-            <Label lang={printLang} item={it} template={template} code={code} shopName={shopName} priceCode={priceCode} fields={fields} />
+          <div
+            key={it.id}
+            className={canNudge ? "overflow-hidden shadow-[0_4px_14px_-6px_rgb(0_0_0/0.35)] ring-1 ring-black/10 print:shadow-none print:ring-0" : ""}
+            style={canNudge ? { width: `${t.w}mm`, height: `${t.h}mm` } : undefined}
+          >
+            <div style={offset && canNudge ? { transform: `translateY(${offset}mm)` } : undefined}>
+              <Label lang={printLang} item={it} template={template} code={code} shopName={shopName} priceCode={priceCode} fields={fields} />
+            </div>
           </div>
         ))}
       </div>
