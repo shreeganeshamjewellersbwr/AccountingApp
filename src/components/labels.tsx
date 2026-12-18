@@ -12,6 +12,7 @@ import type { LabelField } from "@/lib/label-fields";
 import { makeT, type Lang } from "@/lib/i18n";
 import { barcodeValue, MODULE_MM } from "@/lib/barcode";
 import { encodeDigits, prOnTag } from "@/lib/price-code";
+import { hasBarcode } from "@/lib/segments";
 
 import type { LabelTemplate } from "@/lib/label-fields";
 export type { LabelTemplate };
@@ -182,6 +183,8 @@ export function Label({
   const t = TEMPLATES[template];
   const { title, bits } = labelText(item, fields, lang, priceCode);
   const showShop = fields.includes("shop");
+  // some segments (Zewar) carry no barcode / QR on their tags
+  const withCode = hasBarcode(item.type);
 
   if (template === "tag2") {
     // fixed layout: the front flap stays with the shop, the back flap is what the customer reads
@@ -213,8 +216,8 @@ export function Label({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/sgj-mark-print.png" alt="" className="h-[7.5mm] w-auto shrink-0 object-contain" />
             <div className="flex flex-col items-center">
-              <Code value={item.tag} type={code} className={code === "qr" ? "ml-[1.5mm] h-[8mm] w-[8mm] shrink-0" : "h-[6.5mm]"} />
-              <div className="num mt-[0.2mm] text-[8pt] font-black tracking-tight">{item.tag}</div>
+              {withCode && <Code value={item.tag} type={code} className={code === "qr" ? "ml-[1.5mm] h-[8mm] w-[8mm] shrink-0" : "h-[6.5mm]"} />}
+              <div className={cn("num font-black tracking-tight", withCode ? "mt-[0.2mm] text-[8pt]" : "ml-[2mm] text-[12pt]")}>{item.tag}</div>
             </div>
           </div>
           <div className="num max-w-full truncate text-[7pt] font-extrabold tracking-tight">{front || "\u00a0"}</div>
@@ -249,11 +252,11 @@ export function Label({
     return (
       <div className="label-box flex bg-white text-black" style={{ width: `${t.w}mm`, height: `${t.h}mm` }}>
         <div className="flex h-full items-center gap-[1mm] overflow-hidden px-[1.2mm]" style={{ width: "31mm" }}>
-          {code === "qr" ? (
+          {code === "qr" && withCode ? (
             <Code value={item.tag} type="qr" className="h-[10mm] w-[10mm] shrink-0" />
           ) : null}
           <div className="flex min-w-0 flex-1 flex-col justify-center leading-[1.2]">
-            {code === "barcode" && <Code value={item.tag} type="barcode" moduleMm={0.375} className="h-[6.2mm]" />}
+            {code === "barcode" && withCode && <Code value={item.tag} type="barcode" moduleMm={0.375} className="h-[6.2mm]" />}
             <div className="num mt-[0.6mm] truncate text-[7.2pt] font-bold tracking-tight">{item.tag}</div>
             {code === "qr" && title && <div className="truncate text-[6pt]">{title}</div>}
           </div>
@@ -278,11 +281,11 @@ export function Label({
         <span className={cn("num shrink-0 font-bold", big ? "text-[9pt]" : "text-[7.4pt]")}>{item.tag}</span>
       </div>
       <div className="flex min-h-0 flex-1 items-center gap-[1.5mm] py-[0.8mm]">
-        {code === "qr" ? (
+        {code === "qr" && withCode ? (
           <Code value={item.tag} type="qr" className={big ? "h-[19mm] w-[19mm] shrink-0" : "h-[13.5mm] w-[13.5mm] shrink-0"} />
         ) : null}
         <div className={cn("num min-w-0 flex-1 leading-[1.2]", big ? "text-[8.5pt]" : "text-[6.8pt]")}>
-          {code === "barcode" && <Code value={item.tag} type="barcode" moduleMm={0.375} className={big ? "mb-[1mm] h-[9mm]" : "mb-[0.6mm] h-[7mm]"} />}
+          {code === "barcode" && withCode && <Code value={item.tag} type="barcode" moduleMm={0.375} className={big ? "mb-[1mm] h-[9mm]" : "mb-[0.6mm] h-[7mm]"} />}
           {title && <div className="truncate font-bold">{title}</div>}
           <div className={cn("break-words", big ? "line-clamp-3" : "line-clamp-2")}>{bits.join(" · ")}</div>
         </div>

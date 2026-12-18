@@ -234,6 +234,8 @@ export const segments = pgTable("segments", {
   /** weight | mrp | either | amount (see src/lib/segments.ts) */
   price: text("price").notNull().default("weight"),
   tagPrefix: text("tag_prefix").notNull().default(""),
+  /** false: this segment's tags print without a barcode / QR (Zewar) */
+  barcode: boolean("barcode").notNull().default(true),
   active: boolean("active").notNull().default(true),
   sort: integer("sort").notNull().default(0),
   createdAt: createdAt(),

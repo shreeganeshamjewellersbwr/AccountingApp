@@ -50,6 +50,13 @@
       "when": 1797400248584,
       "tag": "0006_editable_segments",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797568782847,
+      "tag": "0007_segment_barcode",
+      "breakpoints": true
     }
   ]
 }

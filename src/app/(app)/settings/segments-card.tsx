@@ -42,7 +42,7 @@ function modeText(m: PriceMode, t: T) {
   }
 }
 
-type Draft = { id?: string; en: string; hi: string; price: PriceMode; tag: string; active: boolean };
+type Draft = { id?: string; en: string; hi: string; price: PriceMode; tag: string; barcode: boolean; active: boolean };
 
 /** owner: the shop's segments — add, rename, change how they are sold, hide — and their items */
 export function SegmentsCard({ segments, own }: { segments: Segment[]; own: Record<string, string[]> }) {
@@ -57,7 +57,7 @@ export function SegmentsCard({ segments, own }: { segments: Segment[]; own: Reco
         title={t("Segments", "सेगमेंट")}
         subtitle={t("What the shop sells, and how each is priced. Tap one to change it.", "दुकान क्या बेचती है, और हर एक की कीमत कैसे बनती है। बदलने के लिए छुएँ।")}
         action={
-          <Button size="sm" onClick={() => setEdit({ en: "", hi: "", price: "weight", tag: "", active: true })}>
+          <Button size="sm" onClick={() => setEdit({ en: "", hi: "", price: "weight", tag: "", barcode: true, active: true })}>
             <Plus /> {t("Add new segment", "नया सेगमेंट")}
           </Button>
         }
@@ -72,7 +72,7 @@ export function SegmentsCard({ segments, own }: { segments: Segment[]; own: Reco
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setEdit({ id: s.id, en: s.en, hi: s.hi, price: s.price, tag: s.tag.replace(/-$/, ""), active: s.active })}
+                  onClick={() => setEdit({ id: s.id, en: s.en, hi: s.hi, price: s.price, tag: s.tag.replace(/-$/, ""), barcode: s.barcode, active: s.active })}
                   className="min-w-0 flex-1 text-left"
                 >
                   <div className="flex flex-wrap items-center gap-2">
@@ -86,6 +86,7 @@ export function SegmentsCard({ segments, own }: { segments: Segment[]; own: Reco
                   <div className="text-[13px] text-ink-2">
                     {m.title} · {m.rule}
                     {s.price !== "amount" && <span className="num text-muted"> · {t("tags", "टैग")} {s.tag}0001</span>}
+                    {s.price !== "amount" && !s.barcode && <span className="text-muted"> · {t("no barcode", "बिना बारकोड")}</span>}
                   </div>
                 </button>
                 <Button size="sm" variant="outline" onClick={() => setItemsOf(s.id)}>
@@ -95,7 +96,7 @@ export function SegmentsCard({ segments, own }: { segments: Segment[]; own: Reco
                   size="sm"
                   variant="ghost"
                   aria-label={t(`Change ${s.en}`, `${s.en} बदलें`)}
-                  onClick={() => setEdit({ id: s.id, en: s.en, hi: s.hi, price: s.price, tag: s.tag.replace(/-$/, ""), active: s.active })}
+                  onClick={() => setEdit({ id: s.id, en: s.en, hi: s.hi, price: s.price, tag: s.tag.replace(/-$/, ""), barcode: s.barcode, active: s.active })}
                 >
                   <Pencil />
                 </Button>
@@ -123,7 +124,7 @@ function SegmentDialog({ draft, segments, onClose }: { draft: Draft; segments: S
 
   function save() {
     start(async () => {
-      const res = await saveSegment({ id: d.id, en: d.en, hi: d.hi, price: d.price, tag, active: d.active });
+      const res = await saveSegment({ id: d.id, en: d.en, hi: d.hi, price: d.price, tag, barcode: d.barcode, active: d.active });
       if (!res.ok) return void toast.error(res.error);
       toast.success(isNew ? t(`${d.en} added`, `${d.en} जोड़ा`) : t("Saved", "सेव हुआ"));
       onClose();
@@ -219,6 +220,13 @@ function SegmentDialog({ draft, segments, onClose }: { draft: Draft; segments: S
               className="num w-32 uppercase"
             />
           </Field>
+        )}
+
+        {d.price !== "amount" && (
+          <label className="flex items-center gap-2.5 text-[14px]">
+            <input type="checkbox" className="size-4.5 accent-[var(--color-brand)]" checked={d.barcode} onChange={(e) => setD({ ...d, barcode: e.target.checked })} />
+            {t("Print a barcode on its tags", "इसके टैग पर बारकोड छापें")}
+          </label>
         )}
 
         {!isNew && (

@@ -1,13 +1,13 @@
 "use server";
 
-import { eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { items, settings } from "@/db/schema";
 import { purchaseBasis, purchasePrice, weights } from "@/lib/calc";
 import { isYmd } from "@/lib/dates";
-import { isStockType, priceMode } from "@/lib/billing";
+import { isMrpItem, isStockType, priceMode } from "@/lib/billing";
 import { isBillType } from "@/lib/billing";
 import { presetsOf } from "@/lib/products";
 import { makeT, type T } from "@/lib/i18n";
@@ -17,6 +17,7 @@ import { typeTag } from "@/lib/tag-prefix";
 import { getT } from "@/server/i18n";
 import { storePhoto } from "@/server/photos";
 import { basisOf } from "@/server/settings";
+import type { RateItem, RateRow } from "@/lib/stock-import";
 
 const optMoney = z.number().min(0).max(100_000_000).nullable().optional();
 
@@ -271,6 +272,87 @@ export async function uploadItemPhoto(formData: FormData): Promise<ActionResult<
     if (!photo.type.startsWith("image/")) return { ok: false, error: t("Please upload an image.", "सिर्फ़ फ़ोटो अपलोड करें।") };
     const [photoUrl, thumbUrl] = await Promise.all([storePhoto(photo, "photo"), storePhoto(thumb, "thumb")]);
     return { ok: true, data: { photoUrl, thumbUrl } };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err, t) };
+  }
+}
+
+/** owner: stock entries that still have no purchase cost, for the "Purchase rates" Excel */
+export async function itemsWithoutCost(): Promise<ActionResult<RateItem[]>> {
+  let t = makeT("en");
+  try {
+    const user = await requireOwner();
+    t = makeT(user.lang);
+    const db = await getDb();
+    const rows = await db
+      .select({
+        tag: items.tag,
+        type: items.type,
+        category: items.category,
+        name: items.name,
+        pcs: items.pcs,
+        netWt: items.netWt,
+        supplier: items.supplier,
+        purchaseBillNo: items.purchaseBillNo,
+      })
+      .from(items)
+      .where(and(eq(items.status, "stock"), isNull(items.purchasePrice)))
+      .orderBy(asc(items.type), asc(items.id))
+      .limit(5000);
+    return { ok: true, data: rows.map((r) => ({ ...r, byPiece: isMrpItem(r) })) };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err, t) };
+  }
+}
+
+/** owner: the filled "Purchase rates" Excel; all rows are saved, or none if any is wrong */
+export async function savePurchaseRates(rows: RateRow[]): Promise<ActionResult<{ count: number }>> {
+  let t = makeT("en");
+  try {
+    const user = await requireOwner();
+    t = makeT(user.lang);
+    if (!Array.isArray(rows) || rows.length === 0) return { ok: false, error: t("No rates filled in the file.", "फ़ाइल में कोई रेट नहीं भरा।") };
+    if (rows.length > 5000) return { ok: false, error: t("Up to 5000 rows at a time.", "एक बार में 5000 लाइन तक।") };
+    const money = (v: unknown) => (v == null ? null : typeof v === "number" && Number.isFinite(v) && v > 0 && v < 100_000_000 ? v : NaN);
+
+    const db = await getDb();
+    const basis = basisOf();
+    const count = await db.transaction(async (tx) => {
+      let n = 0;
+      for (const r of rows) {
+        const at = t(`Row ${r.row} (${r.tag})`, `लाइन ${r.row} (${r.tag})`);
+        const rate = money(r.purchaseRateKg);
+        const lab = r.purchaseLabourG == null || r.purchaseLabourG === 0 ? 0 : money(r.purchaseLabourG);
+        const perPc = money(r.pricePerPc);
+        if ([rate, lab, perPc].some((v) => Number.isNaN(v)) || typeof r.tag !== "string") throw new Error(`${at}: ${t("check the numbers", "नंबर जाँचें")}`);
+        const [it] = await tx
+          .select({ id: items.id, type: items.type, pcs: items.pcs, netWt: items.netWt, fineWt: items.fineWt })
+          .from(items)
+          .where(sql`upper(${items.tag}) = upper(${r.tag})`)
+          .for("update");
+        if (!it) throw new Error(`${at}: ${t("no stock with this tag", "इस टैग का स्टॉक नहीं मिला")}`);
+        if (isMrpItem(it)) {
+          if (!perPc) throw new Error(`${at}: ${t("sold at MRP: fill the Purchase Price (₹ per pc)", "MRP पर बिकता है: खरीद कीमत (₹ प्रति पीस) भरें")}`);
+          const price = Math.round(perPc * Math.max(1, it.pcs) * 100) / 100;
+          await tx
+            .update(items)
+            .set({ purchaseRateKg: null, purchaseLabourG: null, purchasePrice: price, purchasePriceManual: true, updatedAt: new Date() })
+            .where(eq(items.id, it.id));
+        } else {
+          if (!rate) throw new Error(`${at}: ${t("sold by weight: fill the Purchase Rate (₹ per g)", "वज़न से बिकता है: खरीद रेट (₹ प्रति ग्राम) भरें")}`);
+          const price = purchasePrice({ netWt: it.netWt, fineWt: it.fineWt, purchaseRateKg: rate, purchaseLabourG: lab ?? 0 }, purchaseBasis(it.type, basis));
+          await tx
+            .update(items)
+            .set({ purchaseRateKg: rate, purchaseLabourG: lab || null, purchasePrice: price, purchasePriceManual: false, updatedAt: new Date() })
+            .where(eq(items.id, it.id));
+        }
+        n++;
+      }
+      return n;
+    });
+
+    revalidatePath("/", "layout");
+    return { ok: true, data: { count } };
   } catch (err) {
     return { ok: false, error: errorMessage(err, t) };
   }

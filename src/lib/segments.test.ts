@@ -23,7 +23,7 @@ describe("segments", () => {
     expect(purityLabelFrom("99.9")).toBe("999");
   });
   it("prices a segment added in Settings the way it was set", () => {
-    setRegistry({ segments: [...DEFAULT_SEGMENTS, { id: "silver-payal", en: "Silver Payal", hi: "", price: "weight", tag: "SP-", active: true, sort: 10 }] });
+    setRegistry({ segments: [...DEFAULT_SEGMENTS, { id: "silver-payal", en: "Silver Payal", hi: "", price: "weight", tag: "SP-", barcode: true, active: true, sort: 10 }] });
     expect(findSegment("silver-payal")?.price).toBe("weight");
     expect(lineCalc({ type: "silver-payal", qty: 1, weight: 10, rate: 155, labour: 20, discount: 0 }).gross).toBe(1750);
     expect(typeTag("silver-payal", 31)).toBe("SP-0031");

@@ -16,6 +16,7 @@ export async function loadRegistry(db: DB): Promise<{ segments: Segment[]; purit
     hi: r.nameHi,
     price: (PRICE_MODES.includes(r.price as PriceMode) ? r.price : "weight") as PriceMode,
     tag: r.tagPrefix,
+    barcode: r.barcode,
     active: r.active,
     sort: r.sort,
   }));

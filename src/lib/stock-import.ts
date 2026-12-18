@@ -3,7 +3,8 @@
  * names (the template's names; a few common other spellings are accepted too).
  */
 import { priceMode } from "./billing";
-import { purityFrom, purityOptions, stockSegments } from "./segments";
+import { findSegment, purityFrom, purityOptions, stockSegments } from "./segments";
+import { presetsOf } from "./products";
 import type { BillType } from "./billing";
 
 export type ImportField =
@@ -45,7 +46,19 @@ export const IMPORT_COLUMNS: { field: ImportField; names: string[]; example: str
 ];
 
 /** what to write in each column, in plain words (the template's "How to fill" sheet and the screen) */
-export function templateNotes(): string[] {
+export function templateNotes(segment?: BillType): string[] {
+  const seg = segment ? findSegment(segment) : undefined;
+  if (seg) {
+    const m = seg.price;
+    return [
+      `Every row is ${seg.en}. For another segment, download its own template.`,
+      ...(m !== "mrp" ? ["Net Weight in grams (total of all pieces). Making / Labour = ₹ per gram", `Purity: ${purityOptions().map((o) => o.label).join(", ")}`] : []),
+      ...(m === "mrp" ? ["MRP = ₹ per piece. Pcs = how many pieces"] : []),
+      ...(m === "either" ? ["Sold by weight: fill Net Weight and Purity, leave MRP empty. Sold at MRP: fill MRP, leave the weight empty"] : []),
+      "Purchase rates are not needed here: the owner fills them later in the “Purchase rates” Excel",
+      "Tag empty = next tag number automatically",
+    ];
+  }
   const segs = stockSegments();
   const mrp = segs.filter((x) => x.price === "mrp").map((x) => x.en);
   const either = segs.filter((x) => x.price === "either").map((x) => x.en);
@@ -175,7 +188,7 @@ export type ImportResult = { rows: ImportRow[]; errors: string[]; unknownColumns
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** turns the sheet into stock rows; errors say which row and what to fix */
-export function sheetToRows(table: Cell[][]): ImportResult {
+export function sheetToRows(table: Cell[][], segment?: BillType): ImportResult {
   const errors: string[] = [];
   const start = table.findIndex((r) => r.some((c) => text(c) !== ""));
   if (start < 0) return { rows: [], errors: ["The file is empty."], unknownColumns: [] };
@@ -199,7 +212,9 @@ export function sheetToRows(table: Cell[][]): ImportResult {
     const at = `Row ${r + 1}`;
     const bad = (msg: string) => errors.push(`${at}: ${msg}`);
 
-    const type = typeFromText(text(get("type")));
+    // a segment's own template has no Type column: its rows are all of that segment
+    const typeText = text(get("type"));
+    const type = typeText || !segment ? typeFromText(typeText) : segment;
     if (!type) {
       bad(`type "${text(get("type"))}" is not one of the segments (${stockSegments().map((x) => x.en).join(", ")})`);
       continue;
@@ -302,65 +317,226 @@ export function sheetToRows(table: Cell[][]): ImportResult {
   return { rows, errors, unknownColumns };
 }
 
+
 type TemplateCell = string | number | null;
 
-/** example rows: a 92.5 item by weight and an MRP item by pieces */
-function exampleRows(): (string | number)[][] {
-  const segs = stockSegments();
-  const weight = segs.find((x) => x.price === "weight")?.en ?? "92.5";
-  const mrp = segs.find((x) => x.price === "mrp")?.en ?? "MRP Jewellery";
-  const pick = (f: ImportField, w: string | number, m: string | number) => (f === "type" ? [weight, mrp] : [w, m]);
-  const ex: Record<ImportField, [string | number, string | number]> = {
-    type: ["", ""],
-    item: ["Ladies Kada", "Payal"],
-    design: ["Plain", ""],
-    pcs: [2, 10],
-    net: [25.5, ""],
-    purity: ["92.5", ""],
-    labour: [25, ""],
-    supplier: ["Ramesh Silver", "Delhi Traders"],
-    pdate: ["14/12/2026", "14/12/2026"],
-    pbill: ["A-101", ""],
-    prate: [152, ""],
-    plabour: [10, ""],
-    pprice: ["", 450],
-    sale: ["", 799],
-    tag: ["", ""],
-    note: ["", ""],
+/** the columns of one segment's stock template; no Type column, no purchase rates (the owner adds those later) */
+export function templateFields(segment: BillType): ImportField[] {
+  const m = priceMode(segment);
+  const weight: ImportField[] = ["net", "purity", "labour"];
+  return [
+    "item",
+    "design",
+    "pcs",
+    ...(m === "mrp" ? [] : weight),
+    ...(m === "mrp" || m === "either" ? (["sale"] as ImportField[]) : []),
+    "supplier",
+    "pdate",
+    "pbill",
+    "tag",
+    "note",
+  ];
+}
+
+const colName = (f: ImportField) => IMPORT_COLUMNS.find((c) => c.field === f)!.names[0];
+
+/** an Excel sheet name: at most 31 letters, none of : \ / ? * [ ] */
+const sheetName = (s: string) => s.replace(/[:\\/?*[\]]/g, " ").trim().slice(0, 31) || "Stock";
+
+/** the segment a filled template belongs to, from its first sheet's name ("Zewar" → jhewar) */
+export function segmentFromSheet(name: string): BillType | null {
+  const k = key(name);
+  if (!k || k === "stock") return null;
+  return stockSegments().find((x) => key(sheetName(x.en)) === k || key(x.id) === k)?.id ?? null;
+}
+
+/** example rows for a segment's template: by weight, and (MRP / either) at MRP */
+function exampleRows(segment: BillType): Record<ImportField, string | number>[] {
+  const m = priceMode(segment);
+  const presets = presetsOf(segment);
+  const item = (i: number, fallback: string) => presets[i]?.en ?? fallback;
+  const base = { type: "", design: "", supplier: "Ramesh Silver", pdate: "14/12/2026", pbill: "A-101", prate: "", plabour: "", pprice: "", tag: "", note: "" };
+  const byWeight = {
+    ...base,
+    item: item(0, "Ladies Kada"),
+    design: "Plain",
+    pcs: 2,
+    net: 25.5,
+    purity: segment === "925" ? "92.5" : (purityOptions()[0]?.label ?? "92.5"),
+    labour: 25,
+    sale: "",
   };
-  const out: (string | number)[][] = [[], []];
-  for (const c of IMPORT_COLUMNS) {
-    const [w, m] = pick(c.field, ex[c.field][0], ex[c.field][1]);
-    out[0].push(w);
-    out[1].push(m);
-  }
-  return out;
+  const atMrp = { ...base, item: item(m === "either" ? 1 : 0, "Payal"), pcs: 10, net: "", purity: "", labour: "", sale: 799, supplier: "Delhi Traders", pbill: "" };
+  return m === "mrp" ? [atMrp, { ...atMrp, item: item(1, "Ring"), pcs: 5, sale: 499 }] : m === "either" ? [byWeight, atMrp] : [byWeight, { ...byWeight, item: item(1, "Payal"), design: "", pcs: 1, net: 48.25, labour: 20 }];
 }
 
 const cellOf = (v: string | number): TemplateCell => (v === "" ? null : v);
+const headCell = (value: string) => ({ value, type: String, fontWeight: "bold" as const, backgroundColor: "#E8EAF6", wrap: true, alignVertical: "center" as const, height: 32 });
 
 /**
- * The Excel template: sheet 1 "Stock" to fill (the column names, nothing else),
+ * One segment's Excel template: sheet 1 (named after the segment) to fill, with only the column names,
  * sheet 2 "Example" filled in, sheet 3 "How to fill". Only sheet 1 is read back.
  */
-export function templateSheets() {
-  const head = IMPORT_COLUMNS.map((c) => ({ value: c.names[0], type: String, fontWeight: "bold" as const, backgroundColor: "#E8EAF6", wrap: true, alignVertical: "center" as const, height: 32 }));
-  const columns = IMPORT_COLUMNS.map((c) => ({ width: Math.max(12, Math.min(26, c.names[0].length + 2)) }));
+export function templateSheets(segment: BillType) {
+  const seg = findSegment(segment);
+  const fields = templateFields(segment);
+  const head = fields.map((f) => headCell(colName(f)));
+  const columns = fields.map((f) => ({ width: Math.max(12, Math.min(26, colName(f).length + 2)) }));
   const help: TemplateCell[][] = [
-    ["How to fill the Stock sheet"],
+    [`How to fill the ${seg?.en ?? "stock"} sheet`],
     [null],
-    ...templateNotes().map((n) => ["• " + n]),
-    ["• One row = one stock entry = one tag. Keep the first row (column names) as it is."],
+    ...templateNotes(segment).map((n) => ["• " + n]),
+    ["• One row = one stock entry = one tag. Keep the first row (column names) and the sheet name as they are."],
     ["• See the Example sheet. Then save the file and choose it in the app."],
   ];
   return [
-    { sheet: "Stock", data: [head], columns, stickyRowsCount: 1 },
-    { sheet: "Example", data: [head, ...exampleRows().map((r) => r.map(cellOf))], columns, stickyRowsCount: 1 },
+    { sheet: sheetName(seg?.en ?? "Stock"), data: [head], columns, stickyRowsCount: 1 },
+    { sheet: "Example", data: [head, ...exampleRows(segment).map((r) => fields.map((f) => cellOf(r[f])))], columns, stickyRowsCount: 1 },
     { sheet: "How to fill", data: help, columns: [{ width: 110 }] },
   ];
 }
 
-/** the template's two example rows under its column names (tests read it back like a filled sheet) */
-export function templateTable(): (string | number | null)[][] {
-  return [IMPORT_COLUMNS.map((c) => c.names[0]), ...exampleRows().map((r) => r.map((v) => (v === "" ? null : v)))];
+/** a segment template's example rows under its column names (tests read it back like a filled sheet) */
+export function templateTable(segment: BillType): TemplateCell[][] {
+  const fields = templateFields(segment);
+  return [fields.map(colName), ...exampleRows(segment).map((r) => fields.map((f) => cellOf(r[f])))];
+}
+
+/* ---------- the owner's "Purchase rates" sheet: stock still without a purchase rate ---------- */
+
+export const RATES_SHEET = "Purchase rates";
+
+/** one stock entry without a purchase cost, as the owner's sheet lists it */
+export type RateItem = {
+  tag: string;
+  type: BillType;
+  category: string;
+  name: string;
+  pcs: number;
+  netWt: number;
+  supplier: string;
+  purchaseBillNo: string;
+  /** counted by pieces (MRP): fill the price per piece, else the rate per gram */
+  byPiece: boolean;
+};
+
+type RateField = "tag" | "seg" | "item" | "design" | "pcs" | "net" | "supplier" | "pbill" | "prate" | "plabour" | "pprice";
+const RATE_COLUMNS: { field: RateField; name: string; fill?: boolean }[] = [
+  { field: "tag", name: "Tag" },
+  { field: "seg", name: "Segment" },
+  { field: "item", name: "Item" },
+  { field: "design", name: "Design" },
+  { field: "pcs", name: "Pcs" },
+  { field: "net", name: "Net Weight (g)" },
+  { field: "supplier", name: "Supplier" },
+  { field: "pbill", name: "Purchase Bill No" },
+  { field: "prate", name: "Purchase Rate (₹ per g)", fill: true },
+  { field: "plabour", name: "Purchase Labour (₹ per g)", fill: true },
+  { field: "pprice", name: "Purchase Price (₹ per pc)", fill: true },
+];
+
+/** the owner's Excel: every listed tag with empty purchase columns; the ones that do not apply are grey */
+export function ratesSheets(list: RateItem[]) {
+  const head = RATE_COLUMNS.map((c) => ({ ...headCell(c.name), ...(c.fill ? { backgroundColor: "#FFF3C4" } : {}) }));
+  const grey = { value: undefined, type: String, backgroundColor: "#E5E5E5" };
+  const rows = list.map((it) => {
+    const values: Record<RateField, string | number | null> = {
+      tag: it.tag,
+      seg: findSegment(it.type)?.en ?? it.type,
+      item: it.category,
+      design: it.name || null,
+      pcs: it.pcs,
+      net: it.byPiece ? null : it.netWt,
+      supplier: it.supplier || null,
+      pbill: it.purchaseBillNo || null,
+      prate: null,
+      plabour: null,
+      pprice: null,
+    };
+    return RATE_COLUMNS.map((c) => {
+      const off = (it.byPiece && (c.field === "prate" || c.field === "plabour")) || (!it.byPiece && c.field === "pprice");
+      if (off) return grey;
+      const v = values[c.field];
+      if (v == null) return null;
+      return typeof v === "number" ? { value: v, type: Number } : { value: v, type: String };
+    });
+  });
+  const columns = RATE_COLUMNS.map((c) => ({ width: Math.max(10, Math.min(26, c.name.length + 2)) }));
+  const help: TemplateCell[][] = [
+    ["How to fill the purchase rates"],
+    [null],
+    ["• Each row is one tag that has no purchase rate yet. Fill only the yellow columns."],
+    ["• Sold by weight: Purchase Rate and Purchase Labour, both ₹ per gram (like 152 and 10)."],
+    ["• Sold at MRP: Purchase Price, ₹ per piece."],
+    ["• Leave a row empty if you do not know it yet; it stays on the list for next time."],
+    ["• Do not change the Tag column. Save the file and choose it in the app (Stock → Purchase rates)."],
+  ];
+  return [
+    { sheet: RATES_SHEET, data: [head, ...rows], columns, stickyRowsCount: 1 },
+    { sheet: "How to fill", data: help, columns: [{ width: 100 }] },
+  ];
+}
+
+/** one filled row of the owner's sheet; rates are ₹ per kg like the rest of the app */
+export type RateRow = { row: number; tag: string; purchaseRateKg: number | null; purchaseLabourG: number | null; pricePerPc: number | null };
+
+const RATE_NAMES = new Map<string, RateField>([
+  ...RATE_COLUMNS.map((c) => [key(c.name), c.field] as [string, RateField]),
+  [key("Tag No"), "tag"],
+  [key("Purchase Rate"), "prate"],
+  [key("PR"), "prate"],
+  [key("Purchase Labour"), "plabour"],
+  [key("Purchase Price"), "pprice"],
+]);
+
+/** reads the owner's filled sheet; rows left empty are only counted */
+export function sheetToRates(table: Cell[][]): { rows: RateRow[]; errors: string[]; empty: number } {
+  const start = table.findIndex((r) => r.some((c) => text(c) !== ""));
+  if (start < 0) return { rows: [], errors: ["The file is empty."], empty: 0 };
+  const col = new Map<RateField, number>();
+  table[start].forEach((h, i) => {
+    const f = RATE_NAMES.get(key(text(h)));
+    if (f && !col.has(f)) col.set(f, i);
+  });
+  if (!col.has("tag") || !(col.has("prate") || col.has("pprice"))) {
+    return { rows: [], errors: ["This is not the purchase rates file. Download it from Stock → Purchase rates."], empty: 0 };
+  }
+  const rows: RateRow[] = [];
+  const errors: string[] = [];
+  let empty = 0;
+  const seen = new Set<string>();
+  for (let r = start + 1; r < table.length; r++) {
+    const line = table[r];
+    const get = (f: RateField): Cell => (col.has(f) ? line[col.get(f)!] : null);
+    const tag = text(get("tag")).toUpperCase();
+    if (!tag) continue;
+    const at = `Row ${r + 1} (${tag})`;
+    const rate = numberFrom(get("prate"));
+    const lab = numberFrom(get("plabour"));
+    const price = numberFrom(get("pprice"));
+    const wrong = ([["Purchase Rate", rate], ["Purchase Labour", lab], ["Purchase Price", price]] as const).find(([, v]) => Number.isNaN(v) || (v != null && v < 0));
+    if (wrong) {
+      errors.push(`${at}: ${wrong[0]} is not a number`);
+      continue;
+    }
+    if (!(rate && rate > 0) && !(price && price > 0)) {
+      if (lab && lab > 0) errors.push(`${at}: Purchase Labour is filled but the Purchase Rate is empty`);
+      else empty++;
+      continue;
+    }
+    if (seen.has(tag)) {
+      errors.push(`${at}: this tag is in the file twice`);
+      continue;
+    }
+    seen.add(tag);
+    rows.push({
+      row: r + 1,
+      tag,
+      // per gram (152) or per kg (1,52,000), like the stock sheet
+      purchaseRateKg: rate && rate > 0 ? (rate > 20_000 ? rate : r2(rate * 1000)) : null,
+      purchaseLabourG: rate && rate > 0 ? (lab ?? 0) : null,
+      pricePerPc: price && price > 0 ? price : null,
+    });
+  }
+  return { rows, errors, empty };
 }

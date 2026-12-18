@@ -25,6 +25,8 @@ export type Segment = {
   price: PriceMode;
   /** letters before the tag number, e.g. "S-" */
   tag: string;
+  /** false: tags of this segment print without a barcode / QR (Zewar) */
+  barcode: boolean;
   /** hidden segments are kept for old stock and bills but not offered for new ones */
   active: boolean;
   sort: number;
@@ -34,15 +36,15 @@ export type PurityOption = { value: number; label: string };
 
 /** the lists the shop started with (Dec 2026); the database is seeded with the same */
 export const DEFAULT_SEGMENTS: Segment[] = [
-  { id: "925", en: "92.5", hi: "92.5", price: "weight", tag: "S-", active: true, sort: 1 },
-  { id: "mrp", en: "MRP Jewellery", hi: "MRP ज्वेलरी", price: "mrp", tag: "M-", active: true, sort: 2 },
-  { id: "gifting", en: "Gifting", hi: "गिफ्टिंग", price: "mrp", tag: "G-", active: true, sort: 3 },
-  { id: "jhewar", en: "Zewar", hi: "ज़ेवर", price: "weight", tag: "J-", active: true, sort: 4 },
-  { id: "murti", en: "999 Murti", hi: "999 मूर्ति", price: "either", tag: "MT-", active: true, sort: 5 },
-  { id: "bartan", en: "Bartan", hi: "बर्तन", price: "weight", tag: "B-", active: true, sort: 6 },
-  { id: "gold", en: "Gold Foil", hi: "गोल्ड फ़ॉइल", price: "mrp", tag: "GF-", active: true, sort: 7 },
-  { id: "coin", en: "Silver Coin", hi: "चाँदी सिक्का", price: "weight", tag: "C-", active: true, sort: 8 },
-  { id: "repair", en: "Repairing / Other", hi: "रिपेयरिंग / अन्य", price: "amount", tag: "R-", active: true, sort: 9 },
+  { id: "925", en: "92.5", hi: "92.5", price: "weight", tag: "S-", barcode: true, active: true, sort: 1 },
+  { id: "mrp", en: "MRP Jewellery", hi: "MRP ज्वेलरी", price: "mrp", tag: "M-", barcode: true, active: true, sort: 2 },
+  { id: "gifting", en: "Gifting", hi: "गिफ्टिंग", price: "mrp", tag: "G-", barcode: true, active: true, sort: 3 },
+  { id: "jhewar", en: "Zewar", hi: "ज़ेवर", price: "weight", tag: "J-", barcode: false, active: true, sort: 4 },
+  { id: "murti", en: "999 Murti", hi: "999 मूर्ति", price: "either", tag: "MT-", barcode: true, active: true, sort: 5 },
+  { id: "bartan", en: "Bartan", hi: "बर्तन", price: "weight", tag: "B-", barcode: true, active: true, sort: 6 },
+  { id: "gold", en: "Gold Foil", hi: "गोल्ड फ़ॉइल", price: "mrp", tag: "GF-", barcode: true, active: true, sort: 7 },
+  { id: "coin", en: "Silver Coin", hi: "चाँदी सिक्का", price: "weight", tag: "C-", barcode: true, active: true, sort: 8 },
+  { id: "repair", en: "Repairing / Other", hi: "रिपेयरिंग / अन्य", price: "amount", tag: "R-", barcode: true, active: true, sort: 9 },
 ];
 
 export const DEFAULT_PURITY: PurityOption[] = [
@@ -69,6 +71,8 @@ export const billSegments = () => segments.filter((s) => s.active);
 /** segments offered when adding stock (repairing / other is never stock) */
 export const stockSegments = () => segments.filter((s) => s.active && s.price !== "amount");
 export const findSegment = (id: string | null | undefined) => segments.find((s) => s.id === id);
+/** whether tags of this segment carry a barcode / QR (unknown segments do) */
+export const hasBarcode = (id: string | null | undefined) => findSegment(id)?.barcode !== false;
 export const purityOptions = () => purity;
 
 /** "60-70" → 65 (a range is kept as its middle), "999" → 99.9, "925" → 92.5, "80%" → 80 */

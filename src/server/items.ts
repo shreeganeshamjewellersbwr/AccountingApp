@@ -211,3 +211,15 @@ export function labelColumns(isOwner: boolean) {
     purchasePrice: isOwner ? items.purchasePrice : sql<number | null>`null`.mapWith(Number),
   };
 }
+
+/** owner: how many stock entries still have no purchase cost (0 for staff) */
+export async function countWithoutCost(): Promise<number> {
+  const user = await requireUser();
+  if (!user.isOwner) return 0;
+  const db = await getDb();
+  const [{ n }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(items)
+    .where(and(eq(items.status, "stock"), sql`${items.purchasePrice} is null`));
+  return n;
+}

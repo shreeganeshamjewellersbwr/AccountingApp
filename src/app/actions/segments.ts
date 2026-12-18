@@ -16,10 +16,11 @@ const input = z.object({
   hi: z.string().trim().max(40).default(""),
   price: z.enum(PRICE_MODES as [PriceMode, ...PriceMode[]]),
   tag: z.string().trim().max(6).default(""),
+  barcode: z.boolean().default(true),
   active: z.boolean().default(true),
 });
 
-/** owner: add a segment, or change one (name, how it is sold, tag letters, shown / hidden) */
+/** owner: add a segment, or change one (name, how it is sold, tag letters, barcode on tags, shown / hidden) */
 export async function saveSegment(raw: z.input<typeof input>): Promise<ActionResult<{ id: string }>> {
   const t = await getT();
   try {
@@ -65,14 +66,14 @@ export async function saveSegment(raw: z.input<typeof input>): Promise<ActionRes
         }
         await tx
           .update(segments)
-          .set({ nameEn: v.en, nameHi: v.hi, price: v.price, tagPrefix, active: v.active })
+          .set({ nameEn: v.en, nameHi: v.hi, price: v.price, tagPrefix, barcode: v.barcode, active: v.active })
           .where(eq(segments.id, cur.id));
         return cur.id;
       }
 
       const newId = segmentIdFrom(v.en, all.map((s) => s.id));
       const sort = Math.max(0, ...all.map((s) => s.sort)) + 1;
-      await tx.insert(segments).values({ id: newId, nameEn: v.en, nameHi: v.hi, price: v.price, tagPrefix, active: true, sort });
+      await tx.insert(segments).values({ id: newId, nameEn: v.en, nameHi: v.hi, price: v.price, tagPrefix, barcode: v.barcode, active: true, sort });
       return newId;
     });
 

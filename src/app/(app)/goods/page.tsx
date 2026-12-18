@@ -11,10 +11,11 @@ import { leftPcs, leftWt } from "@/lib/stock";
 import { makeT } from "@/lib/i18n";
 import { grams, rs } from "@/lib/format";
 import { requireUser } from "@/server/auth";
-import { itemTotals, listItems } from "@/server/items";
+import { countWithoutCost, itemTotals, listItems } from "@/server/items";
 import { stockSummary } from "@/server/stock";
 import { basisOf, loadRate } from "@/server/settings";
 import { GoodsFilterBar } from "./filter-bar";
+import { PurchaseRates } from "./purchase-rates";
 
 export const metadata: Metadata = { title: "Stock" };
 
@@ -31,7 +32,12 @@ export default async function GoodsPage({ searchParams }: PageProps<"/goods">) {
   const rate = await loadRate();
   const basis = basisOf();
   const filter = { q, status, category, type, limit } as const;
-  const [{ rows, hasMore }, totals, summary] = await Promise.all([listItems(filter), itemTotals(filter, rate.rateKg, basis), stockSummary()]);
+  const [{ rows, hasMore }, totals, summary, withoutCost] = await Promise.all([
+    listItems(filter),
+    itemTotals(filter, rate.rateKg, basis),
+    stockSummary(),
+    countWithoutCost(),
+  ]);
   const summaryRows = summary.filter((r) => !type || r.type === type);
   const lang = user.lang;
 
@@ -75,6 +81,8 @@ export default async function GoodsPage({ searchParams }: PageProps<"/goods">) {
           tone="brand"
         />
       </div>
+
+      {withoutCost > 0 && <PurchaseRates missing={withoutCost} />}
 
       {summaryRows.length > 0 && (
         <Card className="mb-5 overflow-hidden">
