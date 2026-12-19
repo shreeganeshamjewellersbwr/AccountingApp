@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -277,7 +277,7 @@ export async function uploadItemPhoto(formData: FormData): Promise<ActionResult<
   }
 }
 
-/** owner: stock entries that still have no purchase cost, for the "Purchase rates" Excel */
+/** owner: stock entries still without a purchase cost or supplier, for the "Purchase rates" Excel */
 export async function itemsWithoutCost(): Promise<ActionResult<RateItem[]>> {
   let t = makeT("en");
   try {
@@ -293,10 +293,11 @@ export async function itemsWithoutCost(): Promise<ActionResult<RateItem[]>> {
         pcs: items.pcs,
         netWt: items.netWt,
         supplier: items.supplier,
+        purchaseDate: items.purchaseDate,
         purchaseBillNo: items.purchaseBillNo,
       })
       .from(items)
-      .where(and(eq(items.status, "stock"), isNull(items.purchasePrice)))
+      .where(and(eq(items.status, "stock"), or(isNull(items.purchasePrice), eq(items.supplier, ""))))
       .orderBy(asc(items.type), asc(items.id))
       .limit(5000);
     return { ok: true, data: rows.map((r) => ({ ...r, byPiece: isMrpItem(r) })) };
@@ -305,13 +306,13 @@ export async function itemsWithoutCost(): Promise<ActionResult<RateItem[]>> {
   }
 }
 
-/** owner: the filled "Purchase rates" Excel; all rows are saved, or none if any is wrong */
+/** owner: the filled "Purchase rates" Excel (rates, supplier, date, bill no); all rows are saved, or none if any is wrong */
 export async function savePurchaseRates(rows: RateRow[]): Promise<ActionResult<{ count: number }>> {
   let t = makeT("en");
   try {
     const user = await requireOwner();
     t = makeT(user.lang);
-    if (!Array.isArray(rows) || rows.length === 0) return { ok: false, error: t("No rates filled in the file.", "फ़ाइल में कोई रेट नहीं भरा।") };
+    if (!Array.isArray(rows) || rows.length === 0) return { ok: false, error: t("Nothing is filled in the file.", "फ़ाइल में कुछ नहीं भरा।") };
     if (rows.length > 5000) return { ok: false, error: t("Up to 5000 rows at a time.", "एक बार में 5000 लाइन तक।") };
     const money = (v: unknown) => (v == null ? null : typeof v === "number" && Number.isFinite(v) && v > 0 && v < 100_000_000 ? v : NaN);
 
@@ -321,6 +322,12 @@ export async function savePurchaseRates(rows: RateRow[]): Promise<ActionResult<{
       let n = 0;
       for (const r of rows) {
         const at = t(`Row ${r.row} (${r.tag})`, `लाइन ${r.row} (${r.tag})`);
+        // supplier / date / bill no: only what was filled; empty keeps what the entry has
+        const details = {
+          ...(typeof r.supplier === "string" && r.supplier.trim() ? { supplier: r.supplier.trim().slice(0, 120) } : {}),
+          ...(r.purchaseDate && isYmd(r.purchaseDate) ? { purchaseDate: r.purchaseDate } : {}),
+          ...(typeof r.purchaseBillNo === "string" && r.purchaseBillNo.trim() ? { purchaseBillNo: r.purchaseBillNo.trim().slice(0, 60) } : {}),
+        };
         const rate = money(r.purchaseRateKg);
         const lab = r.purchaseLabourG == null || r.purchaseLabourG === 0 ? 0 : money(r.purchaseLabourG);
         const perPc = money(r.pricePerPc);
@@ -331,19 +338,22 @@ export async function savePurchaseRates(rows: RateRow[]): Promise<ActionResult<{
           .where(sql`upper(${items.tag}) = upper(${r.tag})`)
           .for("update");
         if (!it) throw new Error(`${at}: ${t("no stock with this tag", "इस टैग का स्टॉक नहीं मिला")}`);
-        if (isMrpItem(it)) {
+        if (!rate && !perPc) {
+          if (!Object.keys(details).length) continue;
+          await tx.update(items).set({ ...details, updatedAt: new Date() }).where(eq(items.id, it.id));
+        } else if (isMrpItem(it)) {
           if (!perPc) throw new Error(`${at}: ${t("sold at MRP: fill the Purchase Price (₹ per pc)", "MRP पर बिकता है: खरीद कीमत (₹ प्रति पीस) भरें")}`);
           const price = Math.round(perPc * Math.max(1, it.pcs) * 100) / 100;
           await tx
             .update(items)
-            .set({ purchaseRateKg: null, purchaseLabourG: null, purchasePrice: price, purchasePriceManual: true, updatedAt: new Date() })
+            .set({ ...details, purchaseRateKg: null, purchaseLabourG: null, purchasePrice: price, purchasePriceManual: true, updatedAt: new Date() })
             .where(eq(items.id, it.id));
         } else {
           if (!rate) throw new Error(`${at}: ${t("sold by weight: fill the Purchase Rate (₹ per g)", "वज़न से बिकता है: खरीद रेट (₹ प्रति ग्राम) भरें")}`);
           const price = purchasePrice({ netWt: it.netWt, fineWt: it.fineWt, purchaseRateKg: rate, purchaseLabourG: lab ?? 0 }, purchaseBasis(it.type, basis));
           await tx
             .update(items)
-            .set({ purchaseRateKg: rate, purchaseLabourG: lab || null, purchasePrice: price, purchasePriceManual: false, updatedAt: new Date() })
+            .set({ ...details, purchaseRateKg: rate, purchaseLabourG: lab || null, purchasePrice: price, purchasePriceManual: false, updatedAt: new Date() })
             .where(eq(items.id, it.id));
         }
         n++;

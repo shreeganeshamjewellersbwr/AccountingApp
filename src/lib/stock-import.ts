@@ -55,7 +55,7 @@ export function templateNotes(segment?: BillType): string[] {
       ...(m !== "mrp" ? ["Net Weight in grams (total of all pieces). Making / Labour = ₹ per gram", `Purity: ${purityOptions().map((o) => o.label).join(", ")}`] : []),
       ...(m === "mrp" ? ["MRP = ₹ per piece. Pcs = how many pieces"] : []),
       ...(m === "either" ? ["Sold by weight: fill Net Weight and Purity, leave MRP empty. Sold at MRP: fill MRP, leave the weight empty"] : []),
-      "Purchase rates are not needed here: the owner fills them later in the “Purchase rates” Excel",
+      "Supplier, purchase date, bill no and purchase rates are not needed here: the owner fills them later (Stock page → Download Excel)",
       "Tag empty = next tag number automatically",
     ];
   }
@@ -113,13 +113,16 @@ export function dateFrom(c: Cell): string | null {
   if (c instanceof Date) return Number.isNaN(c.getTime()) ? null : c.toISOString().slice(0, 10);
   const s = text(c);
   if (!s) return null;
+  // a real calendar day only (no 32/13/2026)
+  const ymd = (y: string, mo: string, d: string) => {
+    const out = `${y}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`;
+    const t = new Date(`${out}T00:00:00Z`);
+    return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === out ? out : "bad";
+  };
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
-  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  if (m) return ymd(m[1], m[2], m[3]);
   m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/.exec(s);
-  if (m) {
-    const y = m[3].length === 2 ? `20${m[3]}` : m[3];
-    return `${y}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  }
+  if (m) return ymd(m[3].length === 2 ? `20${m[3]}` : m[3], m[2], m[1]);
   return "bad";
 }
 
@@ -320,7 +323,7 @@ export function sheetToRows(table: Cell[][], segment?: BillType): ImportResult {
 
 type TemplateCell = string | number | null;
 
-/** the columns of one segment's stock template; no Type column, no purchase rates (the owner adds those later) */
+/** the columns of one segment's stock template; no Type column and no purchase details (the owner adds those later) */
 export function templateFields(segment: BillType): ImportField[] {
   const m = priceMode(segment);
   const weight: ImportField[] = ["net", "purity", "labour"];
@@ -330,9 +333,6 @@ export function templateFields(segment: BillType): ImportField[] {
     "pcs",
     ...(m === "mrp" ? [] : weight),
     ...(m === "mrp" || m === "either" ? (["sale"] as ImportField[]) : []),
-    "supplier",
-    "pdate",
-    "pbill",
     "tag",
     "note",
   ];
@@ -373,11 +373,25 @@ function exampleRows(segment: BillType): Record<ImportField, string | number>[] 
 const cellOf = (v: string | number): TemplateCell => (v === "" ? null : v);
 const headCell = (value: string) => ({ value, type: String, fontWeight: "bold" as const, backgroundColor: "#E8EAF6", wrap: true, alignVertical: "center" as const, height: 32 });
 
+/** the hidden sheet that holds the dropdown choices */
+export const LISTS_SHEET = "Lists";
+
+/** the segment's item names for the Item dropdown: ready-made ones, then the shop's own */
+export function itemChoices(segment: BillType, own: string[] = []): string[] {
+  const out: string[] = [];
+  for (const n of [...presetsOf(segment).map((p) => p.en), ...own]) {
+    const v = n.trim();
+    if (v && !out.some((x) => x.toLowerCase() === v.toLowerCase())) out.push(v);
+  }
+  return out;
+}
+
 /**
  * One segment's Excel template: sheet 1 (named after the segment) to fill, with only the column names,
- * sheet 2 "Example" filled in, sheet 3 "How to fill". Only sheet 1 is read back.
+ * sheet 2 "Example" filled in, sheet 3 "How to fill", and a hidden "Lists" sheet for the dropdowns.
+ * Only sheet 1 is read back. Write it with `{ features: [templateDropdowns(segment, own)] }`.
  */
-export function templateSheets(segment: BillType) {
+export function templateSheets(segment: BillType, own: string[] = []) {
   const seg = findSegment(segment);
   const fields = templateFields(segment);
   const head = fields.map((f) => headCell(colName(f)));
@@ -386,14 +400,64 @@ export function templateSheets(segment: BillType) {
     [`How to fill the ${seg?.en ?? "stock"} sheet`],
     [null],
     ...templateNotes(segment).map((n) => ["• " + n]),
+    ["• Item and Purity: click the cell and choose from its list (the small arrow). A new item? The owner adds it in Settings first."],
     ["• One row = one stock entry = one tag. Keep the first row (column names) and the sheet name as they are."],
     ["• See the Example sheet. Then save the file and choose it in the app."],
   ];
+  const items = itemChoices(segment, own);
+  const purity = purityOptions().map((o) => o.label);
+  const lists: TemplateCell[][] = [["Items", "Purity"]];
+  for (let i = 0; i < Math.max(items.length, purity.length); i++) lists.push([items[i] ?? null, purity[i] ?? null]);
   return [
     { sheet: sheetName(seg?.en ?? "Stock"), data: [head], columns, stickyRowsCount: 1 },
     { sheet: "Example", data: [head, ...exampleRows(segment).map((r) => fields.map((f) => cellOf(r[f])))], columns, stickyRowsCount: 1 },
     { sheet: "How to fill", data: help, columns: [{ width: 110 }] },
+    { sheet: LISTS_SHEET, data: lists.map((r) => r.map((v) => (v == null ? null : { value: String(v), type: String }))), columns: [{ width: 30 }, { width: 12 }] },
   ];
+}
+
+const colLetter = (i: number) => String.fromCharCode(65 + i);
+const xmlEscape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** Excel dropdowns for a segment's template: Item and Purity choose from the hidden Lists sheet */
+export function templateDropdowns(segment: BillType, own: string[] = []) {
+  const seg = findSegment(segment);
+  const fillSheet = sheetName(seg?.en ?? "Stock");
+  const fields = templateFields(segment);
+  const items = itemChoices(segment, own).length;
+  const purity = purityOptions().length;
+  const rule = (field: ImportField, listCol: string, n: number, title: string, error: string) => {
+    const i = fields.indexOf(field);
+    if (i < 0 || n === 0) return "";
+    const ref = `${colLetter(i)}2:${colLetter(i)}2000`;
+    return (
+      `<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="${xmlEscape(title)}" error="${xmlEscape(error)}" sqref="${ref}">` +
+      `<formula1>${LISTS_SHEET}!$${listCol}$2:$${listCol}$${n + 1}</formula1></dataValidation>`
+    );
+  };
+  const rules = [
+    rule("item", "A", items, "Choose the item", "Choose the item from the list. A new item? The owner adds it in Settings first."),
+    rule("purity", "B", purity, "Choose the purity", "Choose the purity from the list."),
+  ].filter(Boolean);
+  return {
+    files: {
+      transform: {
+        "xl/worksheets/sheet{id}.xml": {
+          transform: (xml: string, options: { sheet?: string }) => {
+            if (options?.sheet !== fillSheet || !rules.length || xml.includes("<dataValidations")) return xml;
+            const markup = `<dataValidations count="${rules.length}">${rules.join("")}</dataValidations>`;
+            // dataValidations comes after sheetData (and mergeCells), before pageMargins and the rest
+            const after = ["</mergeCells>", "</sheetData>", "<sheetData/>"].find((m) => xml.includes(m));
+            return after ? xml.replace(after, after + markup) : xml;
+          },
+        },
+        "xl/workbook.xml": {
+          // the Lists sheet stays out of the way
+          transform: (xml: string) => xml.replace(new RegExp(`<sheet ([^>]*?)name="${LISTS_SHEET}"`), `<sheet $1name="${LISTS_SHEET}" state="hidden"`),
+        },
+      },
+    },
+  };
 }
 
 /** a segment template's example rows under its column names (tests read it back like a filled sheet) */
@@ -402,11 +466,11 @@ export function templateTable(segment: BillType): TemplateCell[][] {
   return [fields.map(colName), ...exampleRows(segment).map((r) => fields.map((f) => cellOf(r[f])))];
 }
 
-/* ---------- the owner's "Purchase rates" sheet: stock still without a purchase rate ---------- */
+/* ---------- the owner's "Purchase rates" sheet: stock still without its purchase details ---------- */
 
 export const RATES_SHEET = "Purchase rates";
 
-/** one stock entry without a purchase cost, as the owner's sheet lists it */
+/** one stock entry without a purchase cost or supplier, as the owner's sheet lists it */
 export type RateItem = {
   tag: string;
   type: BillType;
@@ -415,12 +479,13 @@ export type RateItem = {
   pcs: number;
   netWt: number;
   supplier: string;
+  purchaseDate: string | null;
   purchaseBillNo: string;
   /** counted by pieces (MRP): fill the price per piece, else the rate per gram */
   byPiece: boolean;
 };
 
-type RateField = "tag" | "seg" | "item" | "design" | "pcs" | "net" | "supplier" | "pbill" | "prate" | "plabour" | "pprice";
+type RateField = "tag" | "seg" | "item" | "design" | "pcs" | "net" | "supplier" | "pdate" | "pbill" | "prate" | "plabour" | "pprice";
 const RATE_COLUMNS: { field: RateField; name: string; fill?: boolean }[] = [
   { field: "tag", name: "Tag" },
   { field: "seg", name: "Segment" },
@@ -428,8 +493,9 @@ const RATE_COLUMNS: { field: RateField; name: string; fill?: boolean }[] = [
   { field: "design", name: "Design" },
   { field: "pcs", name: "Pcs" },
   { field: "net", name: "Net Weight (g)" },
-  { field: "supplier", name: "Supplier" },
-  { field: "pbill", name: "Purchase Bill No" },
+  { field: "supplier", name: "Supplier", fill: true },
+  { field: "pdate", name: "Purchase Date", fill: true },
+  { field: "pbill", name: "Purchase Bill No", fill: true },
   { field: "prate", name: "Purchase Rate (₹ per g)", fill: true },
   { field: "plabour", name: "Purchase Labour (₹ per g)", fill: true },
   { field: "pprice", name: "Purchase Price (₹ per pc)", fill: true },
@@ -448,6 +514,7 @@ export function ratesSheets(list: RateItem[]) {
       pcs: it.pcs,
       net: it.byPiece ? null : it.netWt,
       supplier: it.supplier || null,
+      pdate: it.purchaseDate ? it.purchaseDate.split("-").reverse().join("/") : null,
       pbill: it.purchaseBillNo || null,
       prate: null,
       plabour: null,
@@ -465,7 +532,8 @@ export function ratesSheets(list: RateItem[]) {
   const help: TemplateCell[][] = [
     ["How to fill the purchase rates"],
     [null],
-    ["• Each row is one tag that has no purchase rate yet. Fill only the yellow columns."],
+    ["• Each row is one tag whose purchase details are not filled yet. Fill only the yellow columns."],
+    ["• Supplier, Purchase Date (like 14/12/2026) and Purchase Bill No: fill what you know."],
     ["• Sold by weight: Purchase Rate and Purchase Labour, both ₹ per gram (like 152 and 10)."],
     ["• Sold at MRP: Purchase Price, ₹ per piece."],
     ["• Leave a row empty if you do not know it yet; it stays on the list for next time."],
@@ -478,7 +546,17 @@ export function ratesSheets(list: RateItem[]) {
 }
 
 /** one filled row of the owner's sheet; rates are ₹ per kg like the rest of the app */
-export type RateRow = { row: number; tag: string; purchaseRateKg: number | null; purchaseLabourG: number | null; pricePerPc: number | null };
+export type RateRow = {
+  row: number;
+  tag: string;
+  purchaseRateKg: number | null;
+  purchaseLabourG: number | null;
+  pricePerPc: number | null;
+  /** empty = keep what the entry already has */
+  supplier: string;
+  purchaseDate: string | null;
+  purchaseBillNo: string;
+};
 
 const RATE_NAMES = new Map<string, RateField>([
   ...RATE_COLUMNS.map((c) => [key(c.name), c.field] as [string, RateField]),
@@ -487,6 +565,9 @@ const RATE_NAMES = new Map<string, RateField>([
   [key("PR"), "prate"],
   [key("Purchase Labour"), "plabour"],
   [key("Purchase Price"), "pprice"],
+  [key("Party"), "supplier"],
+  [key("Date"), "pdate"],
+  [key("Bill No"), "pbill"],
 ]);
 
 /** reads the owner's filled sheet; rows left empty are only counted */
@@ -519,9 +600,19 @@ export function sheetToRates(table: Cell[][]): { rows: RateRow[]; errors: string
       errors.push(`${at}: ${wrong[0]} is not a number`);
       continue;
     }
-    if (!(rate && rate > 0) && !(price && price > 0)) {
-      if (lab && lab > 0) errors.push(`${at}: Purchase Labour is filled but the Purchase Rate is empty`);
-      else empty++;
+    const pdate = dateFrom(get("pdate"));
+    if (pdate === "bad") {
+      errors.push(`${at}: Purchase Date "${text(get("pdate"))}" — write it like 14/12/2026`);
+      continue;
+    }
+    if (lab && lab > 0 && !(rate && rate > 0)) {
+      errors.push(`${at}: Purchase Labour is filled but the Purchase Rate is empty`);
+      continue;
+    }
+    const supplier = text(get("supplier"));
+    const pbill = text(get("pbill"));
+    if (!(rate && rate > 0) && !(price && price > 0) && !supplier && !pdate && !pbill) {
+      empty++;
       continue;
     }
     if (seen.has(tag)) {
@@ -536,6 +627,9 @@ export function sheetToRates(table: Cell[][]): { rows: RateRow[]; errors: string
       purchaseRateKg: rate && rate > 0 ? (rate > 20_000 ? rate : r2(rate * 1000)) : null,
       purchaseLabourG: rate && rate > 0 ? (lab ?? 0) : null,
       pricePerPc: price && price > 0 ? price : null,
+      supplier,
+      purchaseDate: pdate,
+      purchaseBillNo: pbill,
     });
   }
   return { rows, errors, empty };

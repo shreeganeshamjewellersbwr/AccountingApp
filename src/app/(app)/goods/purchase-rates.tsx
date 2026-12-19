@@ -28,8 +28,8 @@ export function PurchaseRates({ missing }: { missing: number }) {
       if (!res.data!.length)
         return void toast.success(
           t(
-            "Every item in stock has its purchase rate.",
-            "स्टॉक के हर आइटम का खरीद रेट भरा है।",
+            "Every item in stock has its purchase details.",
+            "स्टॉक के हर आइटम की खरीद जानकारी भरी है।",
           ),
         );
       const { default: writeXlsxFile } =
@@ -88,8 +88,8 @@ export function PurchaseRates({ missing }: { missing: number }) {
       if (!res.ok) return void toast.error(res.error);
       toast.success(
         t(
-          `Purchase rates saved for ${res.data!.count} tags`,
-          `${res.data!.count} टैग के खरीद रेट सेव हुए`,
+          `Purchase details saved for ${res.data!.count} tags`,
+          `${res.data!.count} टैग की खरीद जानकारी सेव हुई`,
         ),
       );
       setRead(null);
@@ -104,14 +104,14 @@ export function PurchaseRates({ missing }: { missing: number }) {
         <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] sm:basis-auto">
           <div className="text-[14.5px] font-medium">
             {t(
-              `${missing} items have no purchase rate`,
-              `${missing} आइटम का खरीद रेट नहीं भरा`,
+              `${missing} items need purchase details`,
+              `${missing} आइटम की खरीद जानकारी बाकी है`,
             )}
           </div>
           <div className="text-[12.5px] text-muted">
             {t(
-              "Download, fill the yellow columns in Excel, then upload it back.",
-              "डाउनलोड करें, Excel में पीले कॉलम भरें, फिर वापस अपलोड करें।",
+              "Supplier, date, bill no and purchase rate: download, fill the yellow columns in Excel, upload it back.",
+              "सप्लायर, तारीख, बिल नंबर और खरीद रेट: डाउनलोड करें, Excel में पीले कॉलम भरें, वापस अपलोड करें।",
             )}
           </div>
         </div>
@@ -210,8 +210,8 @@ export function PurchaseRates({ missing }: { missing: number }) {
             {pending
               ? t("Saving…", "सेव हो रहा…")
               : t(
-                  `Save ${read.rows.length} purchase rates`,
-                  `${read.rows.length} खरीद रेट सेव करें`,
+                  `Save ${read.rows.length} rows`,
+                  `${read.rows.length} लाइन सेव करें`,
                 )}
           </Button>
         </div>

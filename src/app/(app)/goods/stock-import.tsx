@@ -9,10 +9,10 @@ import { useLang, useT } from "@/components/lang";
 import { Button, Card, cn } from "@/components/ui";
 import { billTypeLabel, type BillType } from "@/lib/billing";
 import { stockSegments } from "@/lib/segments";
-import { parseCsv, RATES_SHEET, segmentFromSheet, sheetToRows, templateNotes, templateSheets, type ImportResult } from "@/lib/stock-import";
+import { parseCsv, RATES_SHEET, segmentFromSheet, sheetToRows, templateDropdowns, templateNotes, templateSheets, type ImportResult } from "@/lib/stock-import";
 
 /** add many stock entries of one segment at once from an Excel (.xlsx) file */
-export function StockImport({ defaultType }: { defaultType?: string }) {
+export function StockImport({ defaultType, products = {} }: { defaultType?: string; products?: Record<string, string[]> }) {
   const router = useRouter();
   const t = useT();
   const lang = useLang();
@@ -29,7 +29,9 @@ export function StockImport({ defaultType }: { defaultType?: string }) {
   async function downloadTemplate() {
     try {
       const { default: writeXlsxFile } = await import("write-excel-file/browser");
-      const blob = await writeXlsxFile(templateSheets(segment)).toBlob();
+      const own = products[segment] ?? [];
+      // Item and Purity come as dropdowns, so the names always match the app
+      const blob = await writeXlsxFile(templateSheets(segment, own), { features: [templateDropdowns(segment, own)] } as never).toBlob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
