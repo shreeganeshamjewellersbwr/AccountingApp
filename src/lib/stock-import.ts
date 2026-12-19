@@ -329,7 +329,6 @@ export function templateFields(segment: BillType): ImportField[] {
   const weight: ImportField[] = ["net", "purity", "labour"];
   return [
     "item",
-    "design",
     "pcs",
     ...(m === "mrp" ? [] : weight),
     ...(m === "mrp" || m === "either" ? (["sale"] as ImportField[]) : []),

@@ -18,8 +18,8 @@ describe("stock import", () => {
     expect(e.rows.map((r) => r.grossWt > 0)).toEqual([true, false]);
   });
   it("gives each segment only its own columns, without Type or purchase rates", () => {
-    expect(templateFields("925")).toEqual(["item", "design", "pcs", "net", "purity", "labour", "tag", "note"]);
-    expect(templateFields("mrp")).toEqual(["item", "design", "pcs", "sale", "tag", "note"]);
+    expect(templateFields("925")).toEqual(["item", "pcs", "net", "purity", "labour", "tag", "note"]);
+    expect(templateFields("mrp")).toEqual(["item", "pcs", "sale", "tag", "note"]);
     expect(templateFields("murti")).toContain("sale");
     expect(templateFields("murti")).toContain("net");
     const [stock, example, help] = templateSheets("jhewar");
@@ -31,7 +31,7 @@ describe("stock import", () => {
     expect(segmentFromSheet("92.5")).toBe("925");
     expect(segmentFromSheet("Stock")).toBeNull();
     const names = stock.data[0].map((c) => (c && typeof c === "object" && "value" in c ? c.value : null));
-    expect(sheetToRows([names, ["Kada", null, null, 10, "70"]], "jhewar").rows[0]).toMatchObject({ type: "jhewar", grossWt: 10, purity: 70 });
+    expect(sheetToRows([names, ["Kada", null, 10, "70"]], "jhewar").rows[0]).toMatchObject({ type: "jhewar", grossWt: 10, purity: 70 });
   });
   it("makes Item and Purity dropdowns from the segment's items and the shop's own", () => {
     const own = ["Kamarband Special", "baby kada"];
@@ -45,7 +45,7 @@ describe("stock import", () => {
     const xml = t["xl/worksheets/sheet{id}.xml"].transform('<worksheet><sheetData><row r="1"/></sheetData><pageMargins/></worksheet>', { sheet: "Zewar" });
     expect(xml).toContain(`<formula1>Lists!$A$2:$A$${items.length + 1}</formula1>`);
     expect(xml).toContain('sqref="A2:A2000"');
-    expect(xml).toContain('sqref="E2:E2000"');
+    expect(xml).toContain('sqref="D2:D2000"');
     expect(xml.indexOf("</sheetData>")).toBeLessThan(xml.indexOf("<dataValidations"));
     expect(xml.indexOf("<dataValidations")).toBeLessThan(xml.indexOf("<pageMargins"));
     // other sheets are left alone, and Lists is hidden
