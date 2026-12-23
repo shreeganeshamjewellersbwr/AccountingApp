@@ -39,7 +39,7 @@ export const DEFAULT_SEGMENTS: Segment[] = [
   { id: "925", en: "92.5", hi: "92.5", price: "weight", tag: "S-", barcode: true, active: true, sort: 1 },
   { id: "mrp", en: "MRP Jewellery", hi: "MRP ज्वेलरी", price: "mrp", tag: "M-", barcode: true, active: true, sort: 2 },
   { id: "gifting", en: "Gifting", hi: "गिफ्टिंग", price: "mrp", tag: "G-", barcode: true, active: true, sort: 3 },
-  { id: "jhewar", en: "Zewar", hi: "ज़ेवर", price: "weight", tag: "J-", barcode: false, active: true, sort: 4 },
+  { id: "jhewar", en: "Zewar", hi: "ज़ेवर", price: "weight", tag: "J-", barcode: true, active: true, sort: 4 },
   { id: "murti", en: "999 Murti", hi: "999 मूर्ति", price: "either", tag: "MT-", barcode: true, active: true, sort: 5 },
   { id: "bartan", en: "Bartan", hi: "बर्तन", price: "weight", tag: "B-", barcode: true, active: true, sort: 6 },
   { id: "gold", en: "Gold Foil", hi: "गोल्ड फ़ॉइल", price: "mrp", tag: "GF-", barcode: true, active: true, sort: 7 },
