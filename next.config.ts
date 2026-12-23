@@ -43,7 +43,22 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // the tag printer setup file downloads instead of opening
+      {
+        source: "/bat_file",
+        headers: [
+          { key: "Content-Type", value: "application/octet-stream" },
+          { key: "Content-Disposition", value: 'attachment; filename="SGJ-Tag-Printer-Setup.bat"' },
+          { key: "Cache-Control", value: "no-store" },
+        ],
+      },
+    ];
+  },
+  // /bat_file: the SGJ Tag Printer setup for the shop computer (only after logging in, like every page)
+  async rewrites() {
+    return [{ source: "/bat_file", destination: "/downloads/SGJ-Tag-Printer-Setup.bat" }];
   },
   cacheComponents: true,
   partialPrefetching: true,

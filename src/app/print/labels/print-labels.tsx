@@ -62,14 +62,28 @@ export function PrintLabels({
     template === "tag2" ? "checking" : "none",
   );
   const [sending, setSending] = useState(false);
+  // Chrome said no to this site reaching the computer (Allow was not pressed)
+  const [blocked, setBlocked] = useState(false);
+  const tagPrinter = template === "tag2";
+  async function findHelper() {
+    const s = await helperStatus();
+    const ok = !!s?.ok;
+    setHelper(ok ? "ready" : "none");
+    if (!ok) setBlocked(await accessBlocked());
+    return ok;
+  }
   useEffect(() => {
-    if (template !== "tag2") return;
+    if (!tagPrinter) return;
     let live = true;
-    helperStatus().then((s) => live && setHelper(s?.ok ? "ready" : "none"));
+    helperStatus().then(async (s) => {
+      if (!live) return;
+      setHelper(s?.ok ? "ready" : "none");
+      if (!s?.ok) setBlocked(await accessBlocked());
+    });
     return () => {
       live = false;
     };
-  }, [template]);
+  }, [tagPrinter]);
   const direct = helper === "ready";
 
   // Fine position for label printers: + moves the print down the tag, in mm.
@@ -108,17 +122,19 @@ export function PrintLabels({
     return () => style.remove();
   }, [t.page]);
 
-  // the print dialog opens by itself, unless the tags go straight to the label printer
+  // the print dialog opens by itself, except for folding tags (they go to the label printer)
   useEffect(() => {
-    if (!items.length || helper !== "none") return;
+    if (!items.length || tagPrinter) return;
     // give barcodes a moment to draw, then open the print dialog once
     const timer = setTimeout(() => window.print(), 700);
     return () => clearTimeout(timer);
-  }, [items.length, helper]);
+  }, [items.length, tagPrinter]);
 
   async function printDirect() {
     setSending(true);
     try {
+      // not found when the page opened: look again (just installed, or Allow pressed late)
+      if (!direct && !(await findHelper())) return;
       const boxes = Array.from(
         document.querySelectorAll<HTMLElement>(".label-sheet .label-box"),
       );
@@ -222,6 +238,15 @@ export function PrintLabels({
               ? tr("Marked", "मार्क हो गया")
               : tr("Printed — mark them", "छप गए — मार्क करें")}
           </Button>
+          {tagPrinter && !direct && helper !== "checking" && (
+            <Button
+              variant="outline"
+              onClick={() => window.print()}
+              disabled={!items.length}
+            >
+              {tr("Print window", "प्रिंट विंडो")}
+            </Button>
+          )}
           {direct && (
             <Button
               variant="outline"
@@ -235,18 +260,18 @@ export function PrintLabels({
               <Crosshair /> {tr("Calibrate", "कैलिब्रेट")}
             </Button>
           )}
-          {direct ? (
-            <Button onClick={printDirect} disabled={!items.length || sending}>
+          {tagPrinter ? (
+            <Button
+              onClick={printDirect}
+              disabled={!items.length || sending || helper === "checking"}
+            >
               <Printer />{" "}
               {sending
                 ? tr("Printing…", "छप रहा…")
                 : tr(`Print ${items.length} tag(s)`, `${items.length} टैग छापें`)}
             </Button>
           ) : (
-            <Button
-              onClick={() => window.print()}
-              disabled={!items.length || helper === "checking"}
-            >
+            <Button onClick={() => window.print()} disabled={!items.length}>
               <Printer /> {tr("Print", "प्रिंट")}
             </Button>
           )}
@@ -268,18 +293,62 @@ export function PrintLabels({
                 : `प्रिंट डायलॉग में पेपर साइज़ “${template === "tag2" ? "SGJ Tag 15 (91 × 15 mm)" : t.size.en}” और मार्जिन “कोई नहीं / None” रखें, स्केल 100%। छपाई ऊपर या नीचे हो तो ऊपर के ↑ ↓ बटन दबाएँ।`,
             )}
         {helper === "checking" && (
-          <div className="mt-1 font-medium text-foreground">
+          <div className="mt-1 font-medium text-ink">
             {tr(
               "Looking for the tag printer… If Chrome asks, press Allow.",
               "टैग प्रिंटर ढूँढ रहे हैं… Chrome पूछे तो “Allow” दबाएँ।",
             )}
           </div>
         )}
-        {template === "tag2" && helper === "none" && (
-          <div className="mt-1">
-            {tr(
-              "Tip: the SGJ Tag Printer helper is not running on this computer, so the print window is used.",
-              "सुझाव: इस कंप्यूटर पर SGJ Tag Printer नहीं चल रहा, इसलिए प्रिंट विंडो से छपेगा।",
+        {tagPrinter && helper === "none" && (
+          <div className="mx-auto mt-3 max-w-xl rounded-xl border border-line bg-surface p-4 text-left text-[13.5px] text-ink-2">
+            {blocked ? (
+              <>
+                <div className="font-semibold text-ink">
+                  {tr(
+                    "Chrome is blocking the tag printer",
+                    "Chrome टैग प्रिंटर को रोक रहा है",
+                  )}
+                </div>
+                <div className="mt-1">
+                  {tr(
+                    "Click the icon left of the web address → Site settings → “Local network access” (or “Apps on device”) → Allow. Then press Print again.",
+                    "वेब पते के बाईं ओर के निशान पर क्लिक करें → Site settings → “Local network access” (या “Apps on device”) → Allow। फिर से Print दबाएँ।",
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="font-semibold text-ink">
+                  {tr(
+                    "The tag printer is not set up on this computer",
+                    "इस कंप्यूटर पर टैग प्रिंटर सेट नहीं है",
+                  )}
+                </div>
+                <ol className="mt-1 list-decimal space-y-0.5 pl-5">
+                  <li>
+                    <a
+                      className="font-semibold text-brand underline"
+                      href="/bat_file"
+                    >
+                      {tr("Download the setup file", "सेटअप फ़ाइल डाउनलोड करें")}
+                    </a>{" "}
+                    {tr("(once per computer).", "(हर कंप्यूटर पर एक बार)।")}
+                  </li>
+                  <li>
+                    {tr(
+                      "Open it. If Windows warns, press “More info” → “Run anyway”. Press Enter when it shows the printer.",
+                      "उसे खोलें। Windows चेतावनी दे तो “More info” → “Run anyway” दबाएँ। प्रिंटर का नाम दिखे तो Enter दबाएँ।",
+                    )}
+                  </li>
+                  <li>
+                    {tr(
+                      "Come back and press Print. If Chrome asks, press Allow.",
+                      "वापस आकर Print दबाएँ। Chrome पूछे तो Allow दबाएँ।",
+                    )}
+                  </li>
+                </ol>
+              </>
             )}
           </div>
         )}
@@ -326,4 +395,23 @@ export function PrintLabels({
       </div>
     </div>
   );
+}
+
+/** has Chrome been told not to let this site reach this computer? (names differ by Chrome version) */
+async function accessBlocked(): Promise<boolean> {
+  for (const name of [
+    "loopback-network",
+    "local-network-access",
+    "local-network",
+  ]) {
+    try {
+      const s = await navigator.permissions.query({
+        name: name as PermissionName,
+      });
+      return s.state === "denied";
+    } catch {
+      // this Chrome does not know that name
+    }
+  }
+  return false;
 }

@@ -87,7 +87,7 @@ src/
   app/api/          item search, photos, CSV export
   app/print/labels  label print page (outside the app shell)
   lib/tag-printer   folding tag → printer code (TSPL), sent to the helper
-tools/tag-printer   SGJ Tag Printer helper for the shop PC
+public/downloads    SGJ Tag Printer setup (served at /bat_file)
   db/               schema + connection (Neon in production, PGlite locally)
   lib/billing.ts    bill line and bill total formulas (unit-tested)
   lib/calc.ts       stock item price and weight formulas (unit-tested)
@@ -102,15 +102,18 @@ new file in `drizzle/`. It is applied on the next deploy, or locally on next sta
 
 ## SGJ Tag Printer (shop PC)
 
-Folding tags go straight to the label printer (TSPL, 203 dpi, Windows queue
-`4BARCODE 4B-2054TG`) without the print window. The app draws each tag, turns it into the
-printer's code with the settings approved on paper (darkness 8, speed 3) and sends it to a small
-helper on the computer the printer is plugged into, at `http://127.0.0.1:17777`. The helper only
-listens on that computer and only takes jobs from the app's own addresses.
+Folding tags go straight to the label printer (TSPL, 203 dpi) without the print window. The app
+draws each tag, turns it into the printer's code with the settings approved on paper (darkness 8,
+speed 3) and sends it to a small helper on the computer the printer is plugged into, at
+`http://127.0.0.1:17777`. The helper only listens on that computer and only takes jobs from the
+app's own addresses.
 
-- Install or update (needs Node.js): `powershell -ExecutionPolicy Bypass -File tools/tag-printer/install.ps1`.
-  It starts with Windows, hidden. Remove with `uninstall.ps1`.
-- Another printer name: set `SGJ_TAG_PRINTER` before starting it.
-- If the helper is not running, the print page falls back to the browser's print window.
+- **Set up a computer:** log in, open `/bat_file` (or the link on the tag print page), run the
+  downloaded `SGJ-Tag-Printer-Setup.bat` (Windows may warn: More info → Run anyway). It finds the
+  label printer (or asks which one), installs the helper to `%LOCALAPPDATA%\SGJ-Tag-Printer`,
+  starts it with Windows (hidden) and can measure the tag roll. No Node.js needed (PowerShell).
+  Run it again to update or change the printer; `SGJ-Tag-Printer-Setup.bat uninstall` removes it.
+- Source: `public/downloads/SGJ-Tag-Printer-Setup.bat` (setup and helper in one file; kept CRLF).
+- The first time, Chrome asks to let the site reach this computer: Allow.
 - **Calibrate** on the print page makes the printer measure the tag and gap again (after a new roll).
-- Chrome may ask once to let the site reach devices on this computer: allow it.
+- Without the helper, **Print window** still prints through the browser.

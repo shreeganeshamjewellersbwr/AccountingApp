@@ -1,6 +1,7 @@
 /**
  * Folding tags straight to the shop's label printer (TSPL, 203 dpi), through the small
- * "SGJ Tag Printer" helper on the computer the printer is plugged into (tools/tag-printer).
+ * "SGJ Tag Printer" helper on the computer the printer is plugged into (set up from /bat_file:
+ * public/downloads/SGJ-Tag-Printer-Setup.bat).
  *
  * The tag is drawn the way the owner approved on paper (Dec 2026): drawn at 4× (32 px per mm),
  * shrunk evenly to the printer's 8 dots per mm, black where the average is under 150; the front
