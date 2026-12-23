@@ -14,7 +14,7 @@ import { stockSegments } from "@/lib/segments";
 import { parseCsv, RATES_SHEET, segmentFromSheet, sheetToRows, templateDropdowns, templateNotes, templateSheets, type ImportResult } from "@/lib/stock-import";
 
 /** add many stock entries of one segment at once from an Excel (.xlsx) file */
-export function StockImport({ defaultType, products = {} }: { defaultType?: string; products?: Record<string, string[]> }) {
+export function StockImport({ defaultType, products = {}, isOwner }: { defaultType?: string; products?: Record<string, string[]>; isOwner: boolean }) {
   const router = useRouter();
   const t = useT();
   const lang = useLang();
@@ -33,7 +33,7 @@ export function StockImport({ defaultType, products = {} }: { defaultType?: stri
       const { default: writeXlsxFile } = await import("write-excel-file/browser");
       const own = products[segment] ?? [];
       // Item and Purity come as dropdowns, so the names always match the app
-      const blob = await writeXlsxFile(templateSheets(segment, own), { features: [templateDropdowns(segment, own)] } as never).toBlob();
+      const blob = await writeXlsxFile(templateSheets(segment, own, isOwner), { features: [templateDropdowns(segment, own, isOwner)] } as never).toBlob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -106,7 +106,7 @@ export function StockImport({ defaultType, products = {} }: { defaultType?: stri
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <h3 className="font-display text-[16px] font-semibold text-ink">{t("Add stock from Excel", "Excel से स्टॉक जोड़ें")}</h3>
-          <p className="text-[12.5px] text-muted">{t("One row = one entry = one tag. Purchase rates are filled later by the owner.", "एक लाइन = एक एंट्री = एक टैग। खरीद रेट बाद में मालिक भरेंगे।")}</p>
+          <p className="text-[12.5px] text-muted">{t("One row = one entry = one tag.", "एक लाइन = एक एंट्री = एक टैग।")}</p>
         </div>
         <button type="button" onClick={() => setOpen(false)} className="rounded-lg p-1.5 text-muted hover:bg-surface-2" aria-label={t("Close", "बंद करें")}>
           <X className="size-4" />
@@ -146,7 +146,7 @@ export function StockImport({ defaultType, products = {} }: { defaultType?: stri
         <input ref={input} type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={(e) => read(e.target.files?.[0])} />
       </div>
       <ul className="mt-3 list-disc space-y-0.5 pl-5 text-[12px] text-muted">
-        {templateNotes(segment).map((n) => (
+        {templateNotes(segment, isOwner).map((n) => (
           <li key={n}>{n}</li>
         ))}
       </ul>
@@ -178,9 +178,10 @@ export function StockImport({ defaultType, products = {} }: { defaultType?: stri
                     <th className="px-2.5 py-1.5">{t("Type", "प्रकार")}</th>
                     <th className="px-2.5 py-1.5">{t("Item", "आइटम")}</th>
                     <th className="px-2.5 py-1.5 text-right">{t("Pcs", "पीस")}</th>
-                    <th className="px-2.5 py-1.5 text-right">{t("Supplier g", "सप्लायर g")}</th>
-                    <th className="px-2.5 py-1.5 text-right">{t("Received g", "मिला g")}</th>
-                    <th className="px-2.5 py-1.5 text-right">{t("Making / MRP", "मेकिंग / MRP")}</th>
+                    {isOwner && <th className="px-2.5 py-1.5 text-right">{t("Purchaser net g", "खरीद नेट g")}</th>}
+                    <th className="px-2.5 py-1.5 text-right">{t("S Net g", "S नेट g")}</th>
+                    {isOwner && <th className="px-2.5 py-1.5 text-right">{t("Purchase labour", "खरीद मज़दूरी")}</th>}
+                    <th className="px-2.5 py-1.5 text-right">{t("Selling labour / MRP", "बिक्री मज़दूरी / MRP")}</th>
                     <th className="px-2.5 py-1.5">{t("Supplier", "सप्लायर")}</th>
                     <th className="px-2.5 py-1.5">{t("Tag", "टैग")}</th>
                   </tr>
@@ -192,8 +193,9 @@ export function StockImport({ defaultType, products = {} }: { defaultType?: stri
                       <td className="px-2.5 py-1.5">{billTypeLabel(r.type, lang)}</td>
                       <td className="px-2.5 py-1.5">{r.category}{r.name ? ` · ${r.name}` : ""}</td>
                       <td className="px-2.5 py-1.5 text-right">{r.pcs}</td>
-                      <td className="px-2.5 py-1.5 text-right text-muted">{r.supplierNetWt ? r.supplierNetWt.toFixed(3) : "—"}</td>
+                      {isOwner && <td className="px-2.5 py-1.5 text-right text-muted">{r.supplierNetWt ? r.supplierNetWt.toFixed(3) : "—"}</td>}
                       <td className="px-2.5 py-1.5 text-right">{r.grossWt === 0 ? "—" : r.grossWt.toFixed(3)}</td>
+                      {isOwner && <td className="px-2.5 py-1.5 text-right text-muted">{r.purchaseLabourG ?? "—"}</td>}
                       <td className="px-2.5 py-1.5 text-right">{r.grossWt === 0 ? `₹${(r.fixedSalePrice ?? 0) / r.pcs}` : r.labour}</td>
                       <td className="px-2.5 py-1.5">{r.supplier}</td>
                       <td className="px-2.5 py-1.5">{r.tag || t("auto", "अपने आप")}</td>

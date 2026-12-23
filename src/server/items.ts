@@ -14,6 +14,7 @@ export function forViewer<T extends Partial<Item>>(item: T, user: CurrentUser): 
     purchaseLabourG: null,
     purchasePrice: null,
     purchaseBillNo: "",
+    supplierNetWt: null,
   };
 }
 
@@ -93,7 +94,7 @@ export type ListItem = Pick<
 >;
 
 export async function listItems(f: ItemFilter) {
-  await requireUser();
+  const user = await requireUser();
   const db = await getDb();
   const limit = Math.min(Math.max(f.limit ?? 60, 1), 2000);
   const rows = await db
@@ -105,7 +106,8 @@ export async function listItems(f: ItemFilter) {
       name: items.name,
       pcs: items.pcs,
       netWt: items.netWt,
-      supplierNetWt: items.supplierNetWt,
+      // the purchaser's weight is for the owner only
+      supplierNetWt: user.isOwner ? items.supplierNetWt : sql<number | null>`null`.mapWith(Number),
       fineWt: items.fineWt,
       purity: items.purity,
       labourType: items.labourType,

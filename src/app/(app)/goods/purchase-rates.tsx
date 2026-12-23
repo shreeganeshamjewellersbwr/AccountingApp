@@ -86,6 +86,10 @@ export function PurchaseRates({ missing }: { missing: number }) {
     start(async () => {
       const res = await savePurchaseRates(read.rows);
       if (!res.ok) return void toast.error(res.error);
+      if (!res.data!.count) {
+        toast.info(t("Nothing in the file was changed.", "फ़ाइल में कुछ बदला नहीं था।"));
+        return;
+      }
       toast.success(
         t(
           `Purchase details saved for ${res.data!.count} tags`,
@@ -110,8 +114,8 @@ export function PurchaseRates({ missing }: { missing: number }) {
           </div>
           <div className="text-[12.5px] text-muted">
             {t(
-              "Supplier, supplier weight, date, bill no and purchase rate: download, fill the yellow columns in Excel, upload it back.",
-              "सप्लायर, सप्लायर वज़न, तारीख, बिल नंबर और खरीद रेट: डाउनलोड करें, Excel में पीले कॉलम भरें, वापस अपलोड करें।",
+              "Purchaser net weight, purchase rate, purchase labour, selling labour, supplier, date and bill no: download, fill the yellow columns in Excel, upload it back.",
+              "खरीद नेट वज़न, खरीद रेट, खरीद मज़दूरी, बिक्री मज़दूरी, सप्लायर, तारीख और बिल नंबर: डाउनलोड करें, Excel में पीले कॉलम भरें, वापस अपलोड करें।",
             )}
           </div>
         </div>

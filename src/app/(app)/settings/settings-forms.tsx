@@ -124,7 +124,7 @@ export function ShopSettingsForm({ initial }: { initial: S }) {
               ))}
             </Select>
           </Field>
-          <Field label={t("Default making / labour ₹/g", "डिफ़ॉल्ट मेकिंग / मज़दूरी ₹/g")}>
+          <Field label={t("Default selling labour ₹/g", "डिफ़ॉल्ट बिक्री मज़दूरी ₹/g")}>
             <AffixInput prefix="₹" inputMode="decimal" value={String(s.defaultLabour)} onChange={(e) => set("defaultLabour", Number(e.target.value.replace(/[^\d.]/g, "")) || 0)} />
           </Field>
           <Field label={t("Bill paper", "बिल पेपर")}>

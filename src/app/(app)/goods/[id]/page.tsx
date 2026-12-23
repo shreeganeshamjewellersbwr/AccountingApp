@@ -127,10 +127,10 @@ export default async function ItemPage({ params }: PageProps<"/goods/[id]">) {
               <div>
                 <Row label={t("Gross weight", "ग्रॉस वज़न")} value={grams(item.grossWt)} />
                 <Row label={t("Less: stones/thread", "कम: नग/धागा")} value={grams(item.lessWt)} />
-                {item.supplierNetWt != null && <Row label={t("Supplier net weight", "सप्लायर नेट वज़न")} value={grams(item.supplierNetWt)} />}
-                <Row label={t("Received net weight", "मिला नेट वज़न")} value={grams(item.netWt)} strong />
+                {item.supplierNetWt != null && <Row label={t("Purchaser net weight", "खरीद नेट वज़न")} value={grams(item.supplierNetWt)} />}
+                <Row label={t("S Net weight", "S नेट वज़न")} value={grams(item.netWt)} strong />
                 {item.supplierNetWt != null && (
-                  <Row label={t("Difference (received − supplier)", "फ़र्क (मिला − सप्लायर)")} value={`${item.netWt > item.supplierNetWt ? "+" : ""}${grams(Math.round((item.netWt - item.supplierNetWt) * 1000) / 1000)}`} />
+                  <Row label={t("Difference (S − purchaser)", "फ़र्क (S − खरीद)")} value={`${item.netWt > item.supplierNetWt ? "+" : ""}${grams(Math.round((item.netWt - item.supplierNetWt) * 1000) / 1000)}`} />
                 )}
                 {(item.soldWt > 0 || item.soldPcs > 0) && (
                   <>
@@ -146,7 +146,7 @@ export default async function ItemPage({ params }: PageProps<"/goods/[id]">) {
                   label={t("Labour type", "मज़दूरी प्रकार")}
                   value={item.labourType === "fixed" ? t("Fixed per piece", "फिक्स प्रति पीस") : t("Per gram", "प्रति ग्राम")}
                 />
-                <Row label={t("Labour", "मज़दूरी")} value={`₹${item.labour}${item.labourType === "fixed" ? "" : "/g"}`} />
+                <Row label={t("Selling labour", "बिक्री मज़दूरी")} value={`₹${item.labour}${item.labourType === "fixed" ? "" : "/g"}`} />
                 <Row label={t("Stone / meena", "नग / मीना")} value={rs(item.stoneCharge)} />
                 <Row label={t("Size", "साइज़")} value={item.size || "—"} />
                 <Row label={t("Pieces", "पीस")} value={item.pcs} />

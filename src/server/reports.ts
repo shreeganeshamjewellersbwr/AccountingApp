@@ -239,6 +239,11 @@ export async function supplierPurchases(from?: string, to?: string) {
       count: sql<number>`count(*)::int`,
       pcs: sql<number>`sum(${items.pcs})::int`,
       net: f8(sql`sum(${items.netWt})`),
+      /** purchaser net weight, and S net minus it, over the entries that have one */
+      purchaserNet: f8(sql`sum(${items.supplierNetWt})`),
+      difference: f8(sql`sum(${items.netWt} - ${items.supplierNetWt})`),
+      withPurchaserNet: sql<number>`count(${items.supplierNetWt})::int`,
+      weighed: sql<number>`count(*) filter (where ${items.netWt} > 0)::int`,
       fine: f8(sql`sum(${items.fineWt})`),
       cost: f8(sql`sum(${items.purchasePrice})`),
       missingCost: sql<number>`count(*) filter (where ${items.purchasePrice} is null)::int`,

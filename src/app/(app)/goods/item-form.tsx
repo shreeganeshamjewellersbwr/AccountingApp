@@ -86,7 +86,7 @@ export function ItemForm(p: Props) {
   const [size, setSize] = useState(i.size ?? "");
   // only the net weight is entered; old entries with a "less" weight open with gross − less
   const [netIn, setNetIn] = useState(s(i.grossWt != null ? Math.round(((i.grossWt ?? 0) - (i.lessWt ?? 0)) * 1000) / 1000 : null));
-  // the supplier's bill weight: a record only
+  // what the purchaser says it weighs: owner only, for the report
   const [supplierNet, setSupplierNet] = useState(s(i.supplierNetWt));
   const [purity, setPurity] = useState(String(i.purity ?? p.defaults.purity));
   // new stock takes labour per gram; an older entry keeps its own kind
@@ -232,7 +232,7 @@ export function ItemForm(p: Props) {
       if (num(mrpSale) <= 0) return t("Enter the sale price (MRP).", "बिक्री कीमत (MRP) डालें।");
       return null;
     }
-    if (num(netIn) <= 0) return t("Enter the received net weight.", "मिला हुआ नेट वज़न डालें।");
+    if (num(netIn) <= 0) return t("Enter the S Net weight.", "S नेट वज़न डालें।");
     if (num(purity) <= 0 || num(purity) > 100) return t("Enter a valid purity %.", "टंच % सही डालें।");
     return null;
   }
@@ -424,21 +424,28 @@ export function ItemForm(p: Props) {
           <>
             {/* weight, purity, labour */}
             <Card className="p-4 sm:p-5">
-              <SectionTitle>{t("Weight & purity", "वज़न और टंच")}</SectionTitle>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <Field label={t("Supplier net weight", "सप्लायर नेट वज़न")} hint={t("From the supplier’s bill · only for your record", "सप्लायर के बिल का · सिर्फ़ रिकॉर्ड के लिए")}>
-                  <AffixInput suffix="g" inputMode="decimal" value={supplierNet} onChange={(e) => setSupplierNet(dec(e.target.value))} placeholder="0.000" />
-                </Field>
+              <SectionTitle>{t("Weight, labour & purity", "वज़न, मज़दूरी और टंच")}</SectionTitle>
+              <div className="grid grid-cols-2 gap-3">
+                {p.isOwner && (
+                  <Field label={t("Purchaser net weight", "खरीद नेट वज़न")} hint={t("Only you see this · for the report", "सिर्फ़ आपको दिखता है · रिपोर्ट के लिए")}>
+                    <AffixInput suffix="g" inputMode="decimal" value={supplierNet} onChange={(e) => setSupplierNet(dec(e.target.value))} placeholder="0.000" />
+                  </Field>
+                )}
                 <Field
-                  label={t("Received net weight", "मिला नेट वज़न")}
+                  label={t("S Net weight", "S नेट वज़न")}
                   required
                   hint={`${pieces > 1 ? t(`Total of all ${pieces} pcs · `, `सभी ${pieces} पीस का कुल · `) : ""}${t("Tag, bill and price use this", "टैग, बिल और कीमत इसी से")}`}
                 >
                   <AffixInput suffix="g" inputMode="decimal" value={netIn} onChange={(e) => setNetIn(dec(e.target.value))} placeholder="0.000" />
                 </Field>
+                {p.isOwner && (
+                  <Field label={t("Purchase labour rate", "खरीद मज़दूरी रेट")} hint={t("Only you see this · what you paid", "सिर्फ़ आपको दिखता है · जो आपने दिया")}>
+                    <AffixInput prefix="₹" suffix="/g" inputMode="decimal" value={pLabour} onChange={(e) => setPLabour(dec(e.target.value))} />
+                  </Field>
+                )}
                 <Field
-                  label={type === "925" ? t("Labour (Sil+)", "मज़दूरी (Sil+)") : t("Making charge", "मेकिंग चार्ज")}
-                  hint={t("Sale = (bhav + this) × weight · prints as Sil+", "बिक्री = (भाव + यह) × वज़न · टैग पर Sil+")}
+                  label={t("Selling labour rate", "बिक्री मज़दूरी रेट")}
+                  hint={t("Sale = (bhav + this) × S Net · Sil+ on the tag", "बिक्री = (भाव + यह) × S नेट · टैग पर Sil+")}
                 >
                   <AffixInput prefix="₹" suffix={labourType === "per_gram" ? "/g" : t("/pc", "/पीस")} inputMode="decimal" value={labour} onChange={(e) => setLabour(dec(e.target.value))} />
                 </Field>
@@ -479,9 +486,6 @@ export function ItemForm(p: Props) {
                   </Field>
                   <Field label={t("Purchase rate", "खरीद का भाव")} hint={t("₹ per gram", "₹ प्रति ग्राम")}>
                     <AffixInput prefix="₹" suffix="/g" inputMode="decimal" value={pRate} onChange={(e) => setPRate(dec(e.target.value))} />
-                  </Field>
-                  <Field label={t("Purchase labour", "खरीद मज़दूरी")}>
-                    <AffixInput prefix="₹" suffix="/g" inputMode="decimal" value={pLabour} onChange={(e) => setPLabour(dec(e.target.value))} />
                   </Field>
                   <Field
                     label={t("Total cost", "कुल खरीद कीमत")}
@@ -550,7 +554,7 @@ export function ItemForm(p: Props) {
                     }
                     value={rs(Math.round((costBasis === "net" ? net : fine) * num(pRate)))}
                   />
-                  <Row label={t(`Labour (net × ₹${num(pLabour) || 0}/g)`, `मज़दूरी (नेट × ₹${num(pLabour) || 0}/g)`)} value={rs(Math.round(net * num(pLabour)))} />
+                  <Row label={t(`Purchase labour (net × ₹${num(pLabour) || 0}/g)`, `मज़दूरी (नेट × ₹${num(pLabour) || 0}/g)`)} value={rs(Math.round(net * num(pLabour)))} />
                 </>
               )}
               <div className="mt-2 flex items-baseline justify-between rounded-xl bg-gold-50 px-3 py-2.5 ring-1 ring-gold/20">

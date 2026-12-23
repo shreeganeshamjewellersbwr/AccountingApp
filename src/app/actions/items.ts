@@ -34,7 +34,7 @@ const itemInput = (t: T) =>
   size: z.string().trim().max(40).default(""),
   grossWt: z.number({ message: t("Enter the gross weight", "ग्रॉस वज़न डालें") }).min(0).max(1_000_000),
   lessWt: z.number().min(0).max(1_000_000).default(0),
-  /** on the supplier's bill; a record only, nothing is calculated from it */
+  /** purchaser net weight: owner only, for the reports; no price or cost is calculated from it */
   supplierNetWt: z.number().min(0).max(1_000_000).nullable().optional(),
   purity: z
     .number()
@@ -103,8 +103,8 @@ function entryValues(v: ItemInput, isOwner: boolean, basis: ReturnType<typeof ba
     grossWt: v.grossWt,
     lessWt: v.lessWt,
     netWt: net,
-    // not sent (an old open page) = keep what the entry has
-    ...(v.supplierNetWt === undefined ? {} : { supplierNetWt: !byPiece && v.supplierNetWt ? v.supplierNetWt : null }),
+    // from staff, or not sent (an old open page) = keep what the entry has
+    ...(!isOwner || v.supplierNetWt === undefined ? {} : { supplierNetWt: !byPiece && v.supplierNetWt ? v.supplierNetWt : null }),
     purity: v.purity,
     fineWt: fine,
     labourType: v.labourType,
@@ -306,6 +306,8 @@ export async function itemsWithoutCost(): Promise<ActionResult<RateItem[]>> {
         pcs: items.pcs,
         netWt: items.netWt,
         supplierNetWt: items.supplierNetWt,
+        labour: items.labour,
+        labourType: items.labourType,
         supplier: items.supplier,
         purchaseDate: items.purchaseDate,
         purchaseBillNo: items.purchaseBillNo,
@@ -314,7 +316,7 @@ export async function itemsWithoutCost(): Promise<ActionResult<RateItem[]>> {
       .where(and(eq(items.status, "stock"), or(isNull(items.purchasePrice), eq(items.supplier, ""))))
       .orderBy(asc(items.type), asc(items.id))
       .limit(5000);
-    return { ok: true, data: rows.map((r) => ({ ...r, byPiece: isMrpItem(r) })) };
+    return { ok: true, data: rows.map(({ labour, labourType, ...r }) => ({ ...r, byPiece: isMrpItem(r), sellingLabourG: labourType === "per_gram" ? labour : null })) };
   } catch (err) {
     return { ok: false, error: errorMessage(err, t) };
   }
@@ -337,23 +339,30 @@ export async function savePurchaseRates(rows: RateRow[]): Promise<ActionResult<{
       for (const r of rows) {
         const at = t(`Row ${r.row} (${r.tag})`, `लाइन ${r.row} (${r.tag})`);
         // supplier / date / bill no: only what was filled; empty keeps what the entry has
-        const details: { supplier?: string; purchaseDate?: string; purchaseBillNo?: string; supplierNetWt?: number } = {
+        const details: { supplier?: string; purchaseDate?: string; purchaseBillNo?: string; supplierNetWt?: number; labour?: number; labourType?: string } = {
           ...(typeof r.supplier === "string" && r.supplier.trim() ? { supplier: r.supplier.trim().slice(0, 120) } : {}),
           ...(r.purchaseDate && isYmd(r.purchaseDate) ? { purchaseDate: r.purchaseDate } : {}),
           ...(typeof r.purchaseBillNo === "string" && r.purchaseBillNo.trim() ? { purchaseBillNo: r.purchaseBillNo.trim().slice(0, 60) } : {}),
         };
         const rate = money(r.purchaseRateKg);
-        const lab = r.purchaseLabourG == null || r.purchaseLabourG === 0 ? 0 : money(r.purchaseLabourG);
+        const typedLab = r.purchaseLabourG === 0 ? 0 : money(r.purchaseLabourG);
+        const sell = money(r.sellingLabourG);
         const perPc = money(r.pricePerPc);
         const snet = money(r.supplierNetWt);
-        if ([rate, lab, perPc, snet].some((v) => Number.isNaN(v)) || typeof r.tag !== "string") throw new Error(`${at}: ${t("check the numbers", "नंबर जाँचें")}`);
+        if ([rate, typedLab, sell, perPc, snet].some((v) => Number.isNaN(v)) || typeof r.tag !== "string") throw new Error(`${at}: ${t("check the numbers", "नंबर जाँचें")}`);
         const [it] = await tx
-          .select({ id: items.id, type: items.type, pcs: items.pcs, netWt: items.netWt, fineWt: items.fineWt })
+          .select()
           .from(items)
           .where(sql`upper(${items.tag}) = upper(${r.tag})`)
           .for("update");
         if (!it) throw new Error(`${at}: ${t("no stock with this tag", "इस टैग का स्टॉक नहीं मिला")}`);
-        if (snet && !isMrpItem(it)) details.supplierNetWt = snet;
+        if (!isMrpItem(it)) {
+          if (snet) details.supplierNetWt = snet;
+          if (sell && (sell !== it.labour || it.labourType !== "per_gram")) Object.assign(details, { labour: sell, labourType: "per_gram" });
+        }
+        // the file comes with what is already known: only real changes are saved and counted
+        for (const k of Object.keys(details) as (keyof typeof details)[]) if (details[k] === it[k]) delete details[k];
+        const lab = typedLab ?? it.purchaseLabourG ?? 0;
         if (!rate && !perPc) {
           if (!Object.keys(details).length) continue;
           await tx.update(items).set({ ...details, updatedAt: new Date() }).where(eq(items.id, it.id));
@@ -366,7 +375,7 @@ export async function savePurchaseRates(rows: RateRow[]): Promise<ActionResult<{
             .where(eq(items.id, it.id));
         } else {
           if (!rate) throw new Error(`${at}: ${t("sold by weight: fill the Purchase Rate (₹ per g)", "वज़न से बिकता है: खरीद रेट (₹ प्रति ग्राम) भरें")}`);
-          const price = purchasePrice({ netWt: it.netWt, fineWt: it.fineWt, purchaseRateKg: rate, purchaseLabourG: lab ?? 0 }, purchaseBasis(it.type, basis));
+          const price = purchasePrice({ netWt: it.netWt, fineWt: it.fineWt, purchaseRateKg: rate, purchaseLabourG: lab }, purchaseBasis(it.type, basis));
           await tx
             .update(items)
             .set({ ...details, purchaseRateKg: rate, purchaseLabourG: lab || null, purchasePrice: price, purchasePriceManual: false, updatedAt: new Date() })

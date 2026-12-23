@@ -32,15 +32,15 @@ export const IMPORT_COLUMNS: { field: ImportField; names: string[]; example: str
   { field: "item", names: ["Item", "Product", "Category"], example: "Ladies Kada" },
   { field: "design", names: ["Design", "Name", "Name / design"], example: "Plain" },
   { field: "pcs", names: ["Pcs", "Pieces", "Qty", "Quantity"], example: "2" },
-  { field: "snet", names: ["Supplier Net Weight (g)", "Supplier Net Weight", "Supplier Net Wt", "Supplier Weight", "Supplier Wt"], example: "25.700" },
-  { field: "net", names: ["Received Net Weight (g)", "Received Net Weight", "Received Net Wt", "Received Weight", "Received Wt", "Net Weight (g)", "Net Weight", "Net Wt", "Net", "Weight"], example: "25.500" },
+  { field: "snet", names: ["Purchaser Net Weight (g)", "Purchaser Net Weight", "Purchaser Net Wt", "Purchaser Weight", "Supplier Net Weight (g)", "Supplier Net Weight", "Supplier Net Wt", "Supplier Weight", "Supplier Wt"], example: "25.700" },
+  { field: "net", names: ["S Net Weight (g)", "S Net Weight", "S Net Wt", "S Net", "Stock Net Weight", "Received Net Weight (g)", "Received Net Weight", "Received Net Wt", "Received Weight", "Received Wt", "Net Weight (g)", "Net Weight", "Net Wt", "Net", "Weight"], example: "25.500" },
   { field: "purity", names: ["Purity", "Tunch", "Purity %"], example: "92.5" },
-  { field: "labour", names: ["Making / Labour (₹ per g)", "Labour", "Making", "Labour Per Gram", "Making Per Gram", "Sil+"], example: "25" },
+  { field: "labour", names: ["Selling Labour Rate (₹ per g)", "Selling Labour Rate", "Selling Labour", "Making / Labour (₹ per g)", "Labour", "Making", "Labour Per Gram", "Making Per Gram", "Sil+"], example: "25" },
   { field: "supplier", names: ["Supplier", "Party", "Bought From"], example: "Ramesh Silver" },
   { field: "pdate", names: ["Purchase Date", "Date"], example: "14/12/2026" },
   { field: "pbill", names: ["Purchase Bill No", "Bill No"], example: "A-101" },
   { field: "prate", names: ["Purchase Rate (₹ per g)", "Purchase Rate", "PR", "Purchase Rate Per Gram"], example: "152" },
-  { field: "plabour", names: ["Purchase Labour (₹ per g)", "Purchase Labour", "PL"], example: "10" },
+  { field: "plabour", names: ["Purchase Labour Rate (₹ per g)", "Purchase Labour Rate", "Purchase Labour (₹ per g)", "Purchase Labour", "PL"], example: "10" },
   { field: "pprice", names: ["Purchase Price (₹ per pc)", "Purchase Price", "Cost"], example: "" },
   { field: "sale", names: ["MRP (₹ per pc)", "Sale Price", "MRP", "Selling Price"], example: "" },
   { field: "tag", names: ["Tag", "Tag No", "Barcode"], example: "" },
@@ -48,21 +48,27 @@ export const IMPORT_COLUMNS: { field: ImportField; names: string[]; example: str
 ];
 
 const WEIGHT_NOTES = [
-  "Received Net Weight = what your own scale shows, in grams (total of all pieces). The tag, bill and price use this one",
-  "Supplier Net Weight = what the supplier's bill says. Only for your record; it can be left empty",
+  "S Net Weight = the stock's weight on your own scale, in grams (total of all pieces). The tag, bill and price use this one",
+  "Selling Labour Rate = ₹ per gram you sell at (Sil+ on the tag); sale = (bhav + selling labour) × S Net Weight",
+];
+const OWNER_NOTES = [
+  "Purchaser Net Weight = the weight the purchaser gives. Only for your report; it can be filled later",
+  "Purchase Rate and Purchase Labour Rate = ₹ per gram you paid. Staff do not see them; they can be filled later",
 ];
 
 /** what to write in each column, in plain words (the template's "How to fill" sheet and the screen) */
-export function templateNotes(segment?: BillType): string[] {
+export function templateNotes(segment?: BillType, owner = false): string[] {
   const seg = segment ? findSegment(segment) : undefined;
   if (seg) {
     const m = seg.price;
     return [
       `Every row is ${seg.en}. For another segment, download its own template.`,
-      ...(m !== "mrp" ? [...WEIGHT_NOTES, "Making / Labour = ₹ per gram", `Purity: ${purityOptions().map((o) => o.label).join(", ")}`] : []),
+      ...(m !== "mrp" ? [...WEIGHT_NOTES, ...(owner ? OWNER_NOTES : []), `Purity: ${purityOptions().map((o) => o.label).join(", ")}`] : []),
       ...(m === "mrp" ? ["MRP = ₹ per piece. Pcs = how many pieces"] : []),
-      ...(m === "either" ? ["Sold by weight: fill Received Net Weight and Purity, leave MRP empty. Sold at MRP: fill MRP, leave the weight empty"] : []),
-      "Supplier, purchase date, bill no and purchase rates are not needed here: the owner fills them later (Stock page → Download Excel)",
+      ...(m === "either" ? ["Sold by weight: fill S Net Weight and Purity, leave MRP empty. Sold at MRP: fill MRP, leave the weight empty"] : []),
+      owner
+        ? "Supplier, purchase date and bill no are not needed here: fill them later (Stock page → Download Excel)"
+        : "Supplier, purchase date, bill no and purchase rates are not needed here: the owner fills them later",
       "Tag empty = next tag number automatically",
     ];
   }
@@ -72,11 +78,10 @@ export function templateNotes(segment?: BillType): string[] {
   return [
     `Type: ${segs.map((x) => x.en).join(", ")}`,
     ...WEIGHT_NOTES,
-    "Making / Labour = ₹ per gram; sale = (bhav + making) × received weight",
     `Purity: ${purityOptions().map((o) => o.label).join(", ")}`,
-    "Purchase Rate and Purchase Labour = ₹ per gram",
+    ...OWNER_NOTES,
     `${[...mrp, ...either.map((x) => `${x} sold at MRP`)].join(", ") || "MRP items"}: fill Pcs, Purchase Price and MRP (both ₹ per piece), leave the weight empty`,
-    ...(either.length ? [`${either.join(", ")} sold by weight: fill Received Net Weight and leave MRP empty`] : []),
+    ...(either.length ? [`${either.join(", ")} sold by weight: fill S Net Weight and leave MRP empty`] : []),
     "Tag empty = next tag number automatically",
   ];
 }
@@ -177,7 +182,7 @@ export type ImportRow = {
   pcs: number;
   grossWt: number;
   lessWt: number;
-  /** on the supplier's bill; a record only */
+  /** purchaser net weight: a record for the owner's report */
   supplierNetWt: number | null;
   purity: number;
   labourType: "per_gram" | "fixed";
@@ -306,7 +311,7 @@ export function sheetToRows(table: Cell[][], segment?: BillType): ImportResult {
     }
 
     if (!nums.net || nums.net <= 0) {
-      bad("Received Net Weight is empty");
+      bad("S Net Weight is empty");
       continue;
     }
     const purity = nums.purity ?? (type === "925" ? 92.5 : type === "murti" || type === "coin" ? 99.9 : null);
@@ -336,10 +341,10 @@ export function sheetToRows(table: Cell[][], segment?: BillType): ImportResult {
 
 type TemplateCell = string | number | null;
 
-/** the columns of one segment's stock template; no Type column and no purchase details (the owner adds those later) */
-export function templateFields(segment: BillType): ImportField[] {
+/** the columns of one segment's stock template; no Type column. Only the owner's has the purchaser weight and purchase rates */
+export function templateFields(segment: BillType, owner = false): ImportField[] {
   const m = priceMode(segment);
-  const weight: ImportField[] = ["snet", "net", "purity", "labour"];
+  const weight: ImportField[] = owner ? ["snet", "net", "purity", "prate", "plabour", "labour"] : ["net", "purity", "labour"];
   return [
     "item",
     "pcs",
@@ -376,10 +381,12 @@ function exampleRows(segment: BillType): Record<ImportField, string | number>[] 
     snet: 25.7,
     net: 25.5,
     purity: segment === "925" ? "92.5" : (purityOptions()[0]?.label ?? "92.5"),
+    prate: 152,
+    plabour: 10,
     labour: 25,
     sale: "",
   };
-  const atMrp = { ...base, item: item(m === "either" ? 1 : 0, "Payal"), pcs: 10, snet: "", net: "", purity: "", labour: "", sale: 799, supplier: "Delhi Traders", pbill: "" };
+  const atMrp = { ...base, item: item(m === "either" ? 1 : 0, "Payal"), pcs: 10, snet: "", net: "", purity: "", prate: "", plabour: "", labour: "", sale: 799, supplier: "Delhi Traders", pbill: "" };
   return m === "mrp" ? [atMrp, { ...atMrp, item: item(1, "Ring"), pcs: 5, sale: 499 }] : m === "either" ? [byWeight, atMrp] : [byWeight, { ...byWeight, item: item(1, "Payal"), design: "", pcs: 1, snet: 48.4, net: 48.25, labour: 20 }];
 }
 
@@ -402,17 +409,17 @@ export function itemChoices(segment: BillType, own: string[] = []): string[] {
 /**
  * One segment's Excel template: sheet 1 (named after the segment) to fill, with only the column names,
  * sheet 2 "Example" filled in, sheet 3 "How to fill", and a hidden "Lists" sheet for the dropdowns.
- * Only sheet 1 is read back. Write it with `{ features: [templateDropdowns(segment, own)] }`.
+ * Only sheet 1 is read back. Write it with `{ features: [templateDropdowns(segment, own, owner)] }`.
  */
-export function templateSheets(segment: BillType, own: string[] = []) {
+export function templateSheets(segment: BillType, own: string[] = [], owner = false) {
   const seg = findSegment(segment);
-  const fields = templateFields(segment);
+  const fields = templateFields(segment, owner);
   const head = fields.map((f) => headCell(colName(f)));
   const columns = fields.map((f) => ({ width: Math.max(12, Math.min(26, colName(f).length + 2)) }));
   const help: TemplateCell[][] = [
     [`How to fill the ${seg?.en ?? "stock"} sheet`],
     [null],
-    ...templateNotes(segment).map((n) => ["• " + n]),
+    ...templateNotes(segment, owner).map((n) => ["• " + n]),
     ["• Item and Purity: click the cell and choose from its list (the small arrow). A new item? The owner adds it in Settings first."],
     ["• One row = one stock entry = one tag. Keep the first row (column names) and the sheet name as they are."],
     ["• See the Example sheet. Then save the file and choose it in the app."],
@@ -433,10 +440,10 @@ const colLetter = (i: number) => String.fromCharCode(65 + i);
 const xmlEscape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** Excel dropdowns for a segment's template: Item and Purity choose from the hidden Lists sheet */
-export function templateDropdowns(segment: BillType, own: string[] = []) {
+export function templateDropdowns(segment: BillType, own: string[] = [], owner = false) {
   const seg = findSegment(segment);
   const fillSheet = sheetName(seg?.en ?? "Stock");
-  const fields = templateFields(segment);
+  const fields = templateFields(segment, owner);
   const items = itemChoices(segment, own).length;
   const purity = purityOptions().length;
   const rule = (field: ImportField, listCol: string, n: number, title: string, error: string) => {
@@ -474,8 +481,8 @@ export function templateDropdowns(segment: BillType, own: string[] = []) {
 }
 
 /** a segment template's example rows under its column names (tests read it back like a filled sheet) */
-export function templateTable(segment: BillType): TemplateCell[][] {
-  const fields = templateFields(segment);
+export function templateTable(segment: BillType, owner = false): TemplateCell[][] {
+  const fields = templateFields(segment, owner);
   return [fields.map(colName), ...exampleRows(segment).map((r) => fields.map((f) => cellOf(r[f])))];
 }
 
@@ -492,6 +499,8 @@ export type RateItem = {
   pcs: number;
   netWt: number;
   supplierNetWt: number | null;
+  /** selling labour now, ₹ per gram (null: not per gram) */
+  sellingLabourG: number | null;
   supplier: string;
   purchaseDate: string | null;
   purchaseBillNo: string;
@@ -499,20 +508,21 @@ export type RateItem = {
   byPiece: boolean;
 };
 
-type RateField = "tag" | "seg" | "item" | "design" | "pcs" | "net" | "snet" | "supplier" | "pdate" | "pbill" | "prate" | "plabour" | "pprice";
+type RateField = "tag" | "seg" | "item" | "design" | "pcs" | "net" | "snet" | "supplier" | "pdate" | "pbill" | "prate" | "plabour" | "slabour" | "pprice";
 const RATE_COLUMNS: { field: RateField; name: string; fill?: boolean }[] = [
   { field: "tag", name: "Tag" },
   { field: "seg", name: "Segment" },
   { field: "item", name: "Item" },
   { field: "design", name: "Design" },
   { field: "pcs", name: "Pcs" },
-  { field: "net", name: "Received Net Weight (g)" },
-  { field: "snet", name: "Supplier Net Weight (g)", fill: true },
+  { field: "net", name: "S Net Weight (g)" },
+  { field: "snet", name: "Purchaser Net Weight (g)", fill: true },
   { field: "supplier", name: "Supplier", fill: true },
   { field: "pdate", name: "Purchase Date", fill: true },
   { field: "pbill", name: "Purchase Bill No", fill: true },
   { field: "prate", name: "Purchase Rate (₹ per g)", fill: true },
-  { field: "plabour", name: "Purchase Labour (₹ per g)", fill: true },
+  { field: "plabour", name: "Purchase Labour Rate (₹ per g)", fill: true },
+  { field: "slabour", name: "Selling Labour Rate (₹ per g)", fill: true },
   { field: "pprice", name: "Purchase Price (₹ per pc)", fill: true },
 ];
 
@@ -534,10 +544,11 @@ export function ratesSheets(list: RateItem[]) {
       pbill: it.purchaseBillNo || null,
       prate: null,
       plabour: null,
+      slabour: it.sellingLabourG || null,
       pprice: null,
     };
     return RATE_COLUMNS.map((c) => {
-      const off = (it.byPiece && (c.field === "prate" || c.field === "plabour" || c.field === "snet")) || (!it.byPiece && c.field === "pprice");
+      const off = (it.byPiece && (c.field === "prate" || c.field === "plabour" || c.field === "slabour" || c.field === "snet")) || (!it.byPiece && c.field === "pprice");
       if (off) return grey;
       const v = values[c.field];
       if (v == null) return null;
@@ -550,8 +561,9 @@ export function ratesSheets(list: RateItem[]) {
     [null],
     ["• Each row is one tag whose purchase details are not filled yet. Fill only the yellow columns."],
     ["• Supplier, Purchase Date (like 14/12/2026) and Purchase Bill No: fill what you know."],
-    ["• Supplier Net Weight: the weight on the supplier's bill, only for your record. The cost is counted on the Received Net Weight."],
-    ["• Sold by weight: Purchase Rate and Purchase Labour, both ₹ per gram (like 152 and 10)."],
+    ["• Purchaser Net Weight: the weight the purchaser gives, only for your report. The cost is counted on the S Net Weight."],
+    ["• Sold by weight: Purchase Rate and Purchase Labour Rate, both ₹ per gram (like 152 and 10)."],
+    ["• Selling Labour Rate: ₹ per gram you sell at (Sil+ on the tag). If it is already there, change it only if you want; then print the tag again."],
     ["• Sold at MRP: Purchase Price, ₹ per piece."],
     ["• Leave a row empty if you do not know it yet; it stays on the list for next time."],
     ["• Do not change the Tag column. Save the file and choose it in the app (Stock → Purchase rates)."],
@@ -567,10 +579,12 @@ export type RateRow = {
   row: number;
   tag: string;
   purchaseRateKg: number | null;
+  /** null = keep what the entry has */
   purchaseLabourG: number | null;
   pricePerPc: number | null;
-  /** on the supplier's bill; empty = keep */
+  /** empty = keep */
   supplierNetWt: number | null;
+  sellingLabourG: number | null;
   /** empty = keep what the entry already has */
   supplier: string;
   purchaseDate: string | null;
@@ -584,7 +598,13 @@ const RATE_NAMES = new Map<string, RateField>([
   [key("PR"), "prate"],
   [key("Purchase Labour"), "plabour"],
   [key("Purchase Price"), "pprice"],
+  [key("Purchaser Net Weight"), "snet"],
+  [key("Supplier Net Weight (g)"), "snet"],
   [key("Supplier Net Weight"), "snet"],
+  [key("Purchase Labour Rate"), "plabour"],
+  [key("Purchase Labour (₹ per g)"), "plabour"],
+  [key("Selling Labour Rate"), "slabour"],
+  [key("Selling Labour"), "slabour"],
   [key("Party"), "supplier"],
   [key("Date"), "pdate"],
   [key("Bill No"), "pbill"],
@@ -616,7 +636,8 @@ export function sheetToRates(table: Cell[][]): { rows: RateRow[]; errors: string
     const lab = numberFrom(get("plabour"));
     const price = numberFrom(get("pprice"));
     const snet = numberFrom(get("snet"));
-    const wrong = ([["Purchase Rate", rate], ["Purchase Labour", lab], ["Purchase Price", price], ["Supplier Net Weight", snet]] as const).find(([, v]) => Number.isNaN(v) || (v != null && v < 0));
+    const sell = numberFrom(get("slabour"));
+    const wrong = ([["Purchase Rate", rate], ["Purchase Labour Rate", lab], ["Selling Labour Rate", sell], ["Purchase Price", price], ["Purchaser Net Weight", snet]] as const).find(([, v]) => Number.isNaN(v) || (v != null && v < 0));
     if (wrong) {
       errors.push(`${at}: ${wrong[0]} is not a number`);
       continue;
@@ -627,12 +648,12 @@ export function sheetToRates(table: Cell[][]): { rows: RateRow[]; errors: string
       continue;
     }
     if (lab && lab > 0 && !(rate && rate > 0)) {
-      errors.push(`${at}: Purchase Labour is filled but the Purchase Rate is empty`);
+      errors.push(`${at}: Purchase Labour Rate is filled but the Purchase Rate is empty`);
       continue;
     }
     const supplier = text(get("supplier"));
     const pbill = text(get("pbill"));
-    if (!(rate && rate > 0) && !(price && price > 0) && !(snet && snet > 0) && !supplier && !pdate && !pbill) {
+    if (!(rate && rate > 0) && !(price && price > 0) && !(snet && snet > 0) && !(sell && sell > 0) && !supplier && !pdate && !pbill) {
       empty++;
       continue;
     }
@@ -646,9 +667,10 @@ export function sheetToRates(table: Cell[][]): { rows: RateRow[]; errors: string
       tag,
       // per gram (152) or per kg (1,52,000), like the stock sheet
       purchaseRateKg: rate && rate > 0 ? (rate > 20_000 ? rate : r2(rate * 1000)) : null,
-      purchaseLabourG: rate && rate > 0 ? (lab ?? 0) : null,
+      purchaseLabourG: rate && rate > 0 ? lab : null,
       pricePerPc: price && price > 0 ? price : null,
       supplierNetWt: snet && snet > 0 ? snet : null,
+      sellingLabourG: sell && sell > 0 ? sell : null,
       supplier,
       purchaseDate: pdate,
       purchaseBillNo: pbill,

@@ -67,7 +67,7 @@ export default async function NewItemPage({ searchParams }: PageProps<"/goods/ne
             : t("Type → item → net weight → supplier. Each entry gets a tag to print.", "प्रकार → आइटम → नेट वज़न → सप्लायर। हर एंट्री को एक टैग मिलेगा।")
         }
       />
-      {!source && <StockImport defaultType={typeof sp.type === "string" ? sp.type : undefined} products={extra} />}
+      {!source && <StockImport defaultType={typeof sp.type === "string" ? sp.type : undefined} products={extra} isOwner={user.isOwner} />}
       <ItemForm
         mode="new"
         initial={initial}

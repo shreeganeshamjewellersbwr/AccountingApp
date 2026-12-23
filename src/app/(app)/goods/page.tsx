@@ -19,12 +19,15 @@ import { readStockFilters, stockHref } from "./stock-filters";
 
 export const metadata: Metadata = { title: "Stock" };
 
-const COLS = "md:grid-cols-[96px_minmax(0,1.7fr)_minmax(0,1fr)_60px_96px_104px_60px_92px_104px_16px]";
+/** the owner also sees the purchaser net weight */
+const OWNER_COLS = "md:grid-cols-[96px_minmax(0,1.7fr)_minmax(0,1fr)_60px_96px_104px_60px_92px_104px_16px]";
+const STAFF_COLS = "md:grid-cols-[96px_minmax(0,1.7fr)_minmax(0,1fr)_70px_110px_64px_96px_110px_16px]";
 
 export default async function GoodsPage({ searchParams }: PageProps<"/goods">) {
   const sp = await searchParams;
   const user = await requireUser();
   const t = makeT(user.lang);
+  const COLS = user.isOwner ? OWNER_COLS : STAFF_COLS;
   const f = readStockFilters(sp);
   const type = f.type && isBillType(f.type) ? f.type : "";
   const limit = Math.min(Number(sp.limit) || 60, 2000);
@@ -152,8 +155,8 @@ export default async function GoodsPage({ searchParams }: PageProps<"/goods">) {
             <span>{t("Item", "आइटम")}</span>
             <span>{t("Supplier", "सप्लायर")}</span>
             <span className="text-right">{t("Pcs", "पीस")}</span>
-            <span className="text-right">{t("Supplier wt", "सप्लायर वज़न")}</span>
-            <span className="text-right">{t("Received left", "मिला · बचा")}</span>
+            {user.isOwner && <span className="text-right">{t("Purchaser net", "खरीद नेट")}</span>}
+            <span className="text-right">{t("S Net left", "S नेट बचा")}</span>
             <span className="text-right">{t("Purity", "टंच")}</span>
             <span className="text-right">{t("Added", "जोड़ा")}</span>
             <span className="text-right">{t("Today’s price", "आज की कीमत")}</span>
@@ -200,7 +203,7 @@ export default async function GoodsPage({ searchParams }: PageProps<"/goods">) {
                     </span>
                     <span className="hidden truncate text-[13.5px] text-ink-2 md:block">{it.supplier || "—"}</span>
                     <span className="num hidden text-right text-[14px] md:block">{it.pcs > 1 ? `${leftPcs(it)}/${it.pcs}` : it.pcs}</span>
-                    <span className="num hidden text-right text-[14px] text-muted md:block">{it.supplierNetWt ? grams(it.supplierNetWt) : "—"}</span>
+                    {user.isOwner && <span className="num hidden text-right text-[14px] text-muted md:block">{it.supplierNetWt ? grams(it.supplierNetWt) : "—"}</span>}
                     <span className="num hidden text-right text-[14px] md:block">
                       {it.netWt > 0 ? grams(left) : "—"}
                       {it.soldWt > 0 && <span className="block text-[11.5px] text-muted">{t(`of ${grams(it.netWt)}`, `${grams(it.netWt)} में से`)}</span>}
