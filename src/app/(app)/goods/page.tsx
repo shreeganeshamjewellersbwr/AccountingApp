@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, Gem, Plus, TriangleAlert, X } from "lucide-react";
 import { ItemThumb } from "@/components/item-thumb";
-import { Badge, ButtonLink, Card, EmptyState, PageHeader, Stat, cn } from "@/components/ui";
+import { Badge, ButtonLink, Card, EmptyState, PageHeader, cn } from "@/components/ui";
 import { purityLabel, salePrice } from "@/lib/calc";
 import { billTypeLabel, isBillType } from "@/lib/billing";
 import { productLabel } from "@/lib/products";
@@ -10,7 +10,7 @@ import { leftPcs, leftWt } from "@/lib/stock";
 import { makeT } from "@/lib/i18n";
 import { fmtDate, grams, rs } from "@/lib/format";
 import { requireUser } from "@/server/auth";
-import { countWithoutCost, itemTotals, listItems } from "@/server/items";
+import { countWithoutCost, listItems } from "@/server/items";
 import { stockSummary } from "@/server/stock";
 import { basisOf, loadRate } from "@/server/settings";
 import { GoodsFilterBar } from "./filter-bar";
@@ -32,9 +32,8 @@ export default async function GoodsPage({ searchParams }: PageProps<"/goods">) {
   const rate = await loadRate();
   const basis = basisOf();
   const filter = { q: f.q, status: f.status, category: f.category, type, from: f.from, to: f.to, sort: f.sort, limit } as const;
-  const [{ rows, hasMore }, totals, summary, withoutCost] = await Promise.all([
+  const [{ rows, hasMore }, summary, withoutCost] = await Promise.all([
     listItems(filter),
-    itemTotals(filter, rate.rateKg, basis),
     f.view === "items" ? stockSummary() : Promise.resolve([]),
     countWithoutCost(),
   ]);
@@ -54,26 +53,6 @@ export default async function GoodsPage({ searchParams }: PageProps<"/goods">) {
           </ButtonLink>
         }
       />
-
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat
-          label={t("Entries / pieces left", "एंट्री / बचे पीस")}
-          value={`${totals.count} / ${totals.pcs}`}
-          sub={f.status === "stock" ? t("Available", "उपलब्ध") : f.status === "sold" ? t("Not available", "उपलब्ध नहीं") : t("All", "सभी")}
-        />
-        <Stat label={t("Weight left", "बचा वज़न")} value={grams(totals.net)} />
-        <Stat label={t("Fine weight", "फाइन वज़न")} value={grams(totals.fine)} />
-        <Stat
-          label={t("Value at today’s rate", "आज के भाव से कीमत")}
-          value={rate.rateKg > 0 ? rs(totals.value) : "—"}
-          sub={
-            user.isOwner
-              ? `${t("Cost", "खरीद")} ${rs(totals.cost)}${totals.missingCost ? t(` · ${totals.missingCost} without cost`, ` · ${totals.missingCost} बिना खरीद कीमत`) : ""}`
-              : undefined
-          }
-          tone="brand"
-        />
-      </div>
 
       {withoutCost > 0 && <PurchaseRates missing={withoutCost} />}
 

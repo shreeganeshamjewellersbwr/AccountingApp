@@ -206,14 +206,13 @@ export function LabelStudio({
           <Card className="p-4 text-[13px] text-ink-2">
             <div className="mb-1 font-medium">{tr("What this tag prints", "इस टैग पर क्या छपेगा")}</div>
             <div>
-              <b>{tr("Front", "आगे")}:</b> {tr("barcode, logo, tag no., party name, purchase rate (PR)", "बारकोड, लोगो, टैग नं., पार्टी का नाम, खरीद भाव (PR)")}
+              <b>{tr("Front", "आगे")}:</b> {isOwner
+                ? tr("barcode, logo, tag no., party name, purchase rate (PR)", "बारकोड, लोगो, टैग नं., पार्टी का नाम, खरीद भाव (PR)")
+                : tr("barcode, logo, tag no.", "बारकोड, लोगो, टैग नं.")}
             </div>
             <div>
               <b>{tr("Back", "पीछे")}:</b> {tr("item, purity, labour, net weight", "आइटम, टंच, मज़दूरी, नेट वज़न")}
             </div>
-            {!isOwner && (
-              <p className="mt-2 text-[12px] text-muted">{tr("Party and PR print only when the owner prints.", "पार्टी और PR सिर्फ़ मालिक के प्रिंट करने पर छपते हैं।")}</p>
-            )}
           </Card>
         ) : (
         <Card className="p-4">
@@ -237,8 +236,8 @@ export function LabelStudio({
                 <span className="block text-[14px] font-medium">{tr("Only barcode + tag number (private)", "सिर्फ़ बारकोड + टैग नंबर (प्राइवेट)")}</span>
                 <span className="text-[12px] text-muted">
                   {tr(
-                    "Others see just the number. Type, item, weight, labour and purchase show only when you scan it in this app.",
-                    "दूसरों को सिर्फ़ नंबर दिखेगा। प्रकार, आइटम, वज़न, मज़दूरी और खरीद सिर्फ़ इस ऐप में स्कैन करने पर दिखेंगे।",
+                    "Others see just the number. The item’s details show only when you scan it in this app.",
+                    "दूसरों को सिर्फ़ नंबर दिखेगा। आइटम की जानकारी सिर्फ़ इस ऐप में स्कैन करने पर दिखेगी।",
                   )}
                 </span>
               </span>

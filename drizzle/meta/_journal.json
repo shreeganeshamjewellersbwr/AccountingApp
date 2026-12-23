@@ -71,6 +71,13 @@
       "when": 1798018958371,
       "tag": "0009_daily_expenses",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798020902900,
+      "tag": "0010_clear_test_stock",
+      "breakpoints": true
     }
   ]
 }

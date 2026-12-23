@@ -2,7 +2,6 @@ import "server-only";
 import { and, asc, desc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { items, type Item } from "@/db/schema";
-import type { PricingBasis } from "@/lib/calc";
 import { categoriesMatching } from "@/lib/categories";
 import { requireUser, type CurrentUser } from "./auth";
 
@@ -124,32 +123,6 @@ export async function listItems(f: ItemFilter) {
     .orderBy(...ORDER[f.sort ?? "new"])
     .limit(limit + 1);
   return { rows: rows.slice(0, limit), hasMore: rows.length > limit };
-}
-
-/** totals for the filtered list; value uses the same rounding as salePrice() */
-export async function itemTotals(f: ItemFilter, rateKg: number, basis: PricingBasis) {
-  const user = await requireUser();
-  const db = await getDb();
-  // share of each entry still in stock (1 when nothing sold yet)
-  const left = sql`(case when ${items.netWt} > 0 then greatest(${items.netWt} - ${items.soldWt}, 0) / ${items.netWt}
-    when ${items.pcs} > 0 then greatest(${items.pcs} - ${items.soldPcs}, 0)::numeric / ${items.pcs} else 0 end)`;
-  const w = basis === "net" ? sql`${items.netWt} * ${left}` : sql`${items.fineWt} * ${left}`;
-  const [t] = await db
-    .select({
-      count: sql<number>`count(*)::int`,
-      pcs: sql<number>`coalesce(sum(greatest(${items.pcs} - ${items.soldPcs}, 0)),0)::int`,
-      net: sql<number>`coalesce(sum(greatest(${items.netWt} - ${items.soldWt}, 0)),0)::float8`,
-      fine: sql<number>`coalesce(sum(${items.fineWt} * ${left}),0)::float8`,
-      value: sql<number>`coalesce(sum(case when coalesce(${items.fixedSalePrice},0) > 0 then round(${items.fixedSalePrice} * ${left})
-        else round(${w} * ${rateKg}::numeric / 1000)
-           + round((case when ${items.labourType} = 'fixed' then ${items.labour} else ${items.netWt} * ${items.labour} end) * ${left})
-           + round(${items.stoneCharge} * ${left}) end),0)::float8`,
-      cost: sql<number>`coalesce(sum(${items.purchasePrice} * ${left}),0)::float8`,
-      missingCost: sql<number>`count(*) filter (where ${items.purchasePrice} is null)::int`,
-    })
-    .from(items)
-    .where(whereFor(f));
-  return user.isOwner ? t : { ...t, cost: 0, missingCost: 0 };
 }
 
 export async function getItem(id: number) {

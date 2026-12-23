@@ -50,12 +50,12 @@ describe("barcode scanner engine", () => {
 
 describe("PIN rules (exactly 4 digits)", () => {
   it("accepts only 4 digits", () => {
-    expect(isValidPin("9461")).toBe(true);
-    for (const bad of ["946", "94612", "12a4", "", "١٢٣٤"]) expect(isValidPin(bad), bad).toBe(false);
+    expect(isValidPin("4827")).toBe(true);
+    for (const bad of ["482", "48271", "12a4", "", "١٢٣٤"]) expect(isValidPin(bad), bad).toBe(false);
   });
   it("drops extra digits typed by mistake", () => {
-    expect(cleanPin("94612")).toBe("9461");
-    expect(cleanPin("9 4-6x1")).toBe("9461");
+    expect(cleanPin("48271")).toBe("4827");
+    expect(cleanPin("4 8-2x7")).toBe("4827");
   });
 });
 
