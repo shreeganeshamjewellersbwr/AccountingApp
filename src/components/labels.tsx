@@ -31,15 +31,16 @@ export const TEMPLATES: Record<
 > = {
   tag2: {
     name: { en: "Two-sided folding tag (front + back)", hi: "दो तरफ़ा मोड़ने वाला टैग (आगे + पीछे)" },
-    size: { en: "91 × 18 mm, with tail", hi: "91 × 18 mm, पूँछ वाला" },
+    size: { en: "91 × 15 mm, with tail", hi: "91 × 15 mm, पूँछ वाला" },
     hint: {
       en: "Front: barcode, logo, party, PR · Back: item, purity, Sil+, net weight · Tail left blank",
       hi: "आगे: बारकोड, लोगो, पार्टी, PR · पीछे: आइटम, टंच, Sil+, नेट वज़न · पूँछ खाली",
     },
     // 91 mm: the printer’s widest print; the tag’s text only uses the first 68 mm
-    page: "@page { size: 91mm 18mm; margin: 0 }",
+    // measured on the shop's tag (2026-12-23): 15 mm wide, body 70 mm (fold at 35), tail 32 mm
+    page: "@page { size: 91mm 15mm; margin: 0 }",
     w: 91,
-    h: 18,
+    h: 15,
   },
   tag: {
     name: { en: "Jewellery tag (dumbbell)", hi: "ज्वेलरी टैग (डम्बल)" },
@@ -207,8 +208,8 @@ export function Label({
     return (
       // measured on the shop's tag: it folds at ≈33 mm and the thin tail starts at ≈68 mm.
       // The first 2 mm don't reach the printer, so each flap's text sits centred inside its flap.
-      // This printer starts each page ≈3 mm before the tag's edge, so the 15 mm tag is the bottom 15 mm of the page.
-      <div className="label-box flex bg-white text-black" style={{ width: `${t.w}mm`, height: `${t.h}mm`, paddingTop: "3mm" }}>
+      // The page is exactly one 15 mm tag; the printer finds each tag by its gap.
+      <div className="label-box flex bg-white text-black" style={{ width: `${t.w}mm`, height: `${t.h}mm` }}>
         {/* front flap */}
         <div className="flex h-full flex-col items-center justify-center overflow-hidden leading-[1.15]" style={{ marginLeft: "2.5mm", width: "29.5mm" }}>
           <div className="flex items-center gap-[0.6mm]">

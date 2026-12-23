@@ -38,8 +38,8 @@ export function PrintLabels({
 
   // Fine position for label printers: + moves the print down the tag, in mm.
   // Kept on this computer only, since it depends on the printer and the roll.
-  // v2: offsets saved before the 91 × 18 mm page (made on the wrong paper) start again from 0
-  const offsetKey = `sgj-label-offset-v2-${template}`;
+  // v3: the page became the real 15 mm tag; offsets saved for the old 18 mm page start again from 0
+  const offsetKey = `sgj-label-offset-v3-${template}`;
   const canNudge = template !== "a4";
   const [offset, setOffset] = useState(0);
   useEffect(() => {
@@ -123,10 +123,10 @@ export function PrintLabels({
         {tr(
           template === "a4"
             ? `In the print dialog set paper size “A4”, margins “None”, scale 100%.`
-            : `In the print dialog set paper size “${template === "tag2" ? "SGJ Tag 18 (91 × 18 mm)" : t.size.en}”, margins “None”, scale 100%. Print too high or low? Use the ↑ ↓ buttons above.`,
+            : `In the print dialog set paper size “${template === "tag2" ? "SGJ Tag 15 (91 × 15 mm)" : t.size.en}”, margins “None”, scale 100%. Print too high or low? Use the ↑ ↓ buttons above.`,
           template === "a4"
             ? `प्रिंट डायलॉग में पेपर साइज़ “A4” और मार्जिन “कोई नहीं / None” रखें, स्केल 100%।`
-            : `प्रिंट डायलॉग में पेपर साइज़ “${template === "tag2" ? "SGJ Tag 18 (91 × 18 mm)" : t.size.en}” और मार्जिन “कोई नहीं / None” रखें, स्केल 100%। छपाई ऊपर या नीचे हो तो ऊपर के ↑ ↓ बटन दबाएँ।`,
+            : `प्रिंट डायलॉग में पेपर साइज़ “${template === "tag2" ? "SGJ Tag 15 (91 × 15 mm)" : t.size.en}” और मार्जिन “कोई नहीं / None” रखें, स्केल 100%। छपाई ऊपर या नीचे हो तो ऊपर के ↑ ↓ बटन दबाएँ।`,
         )}
       </div>
 
