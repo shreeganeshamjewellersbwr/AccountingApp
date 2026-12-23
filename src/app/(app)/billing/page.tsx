@@ -44,8 +44,8 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
     editing = {
       id: bill.id,
       billNo: bill.billNo,
-      date: bill.billDate,
       draft: {
+        date: bill.billDate,
         customerName: bill.customerName,
         mobile: bill.mobile,
         cash: s(bill.cash),
@@ -83,7 +83,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
         title={editing ? t(`Edit bill #${editing.billNo}`, `बिल #${editing.billNo} बदलें`) : t("New bill", "नया बिल")}
         subtitle={
           editing
-            ? t("Change what you need and save. The bill keeps its number and date.", "जो बदलना है बदलें और सेव करें। बिल नंबर और तारीख वही रहेंगे।")
+            ? t("Change what you need and save. The bill keeps its number.", "जो बदलना है बदलें और सेव करें। बिल नंबर वही रहेगा।")
             : t("Type the customer, add products, take payment.", "ग्राहक लिखें, प्रोडक्ट जोड़ें, पैसे लें।")
         }
       />

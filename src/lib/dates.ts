@@ -27,3 +27,25 @@ export function isYmd(s: unknown): s is string {
   const d = new Date(s + "T12:00:00Z");
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
+
+/** no bill is older than this: catches a wrongly typed year (1220, 0206) */
+export const FIRST_BILL_DATE = "2020-01-01";
+
+/* ---------- dates typed and shown as DD/MM/YYYY ---------- */
+
+/** "2026-12-23" → "23/12/2026" */
+export const ymdToDmy = (s: string) => s.split("-").reverse().join("/");
+
+/** "23/12/2026" → "2026-12-23"; null when it is not complete or not a real day */
+export function dmyToYmd(s: string): string | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s);
+  const ymd = m && `${m[3]}-${m[2]}-${m[1]}`;
+  return ymd && isYmd(ymd) ? ymd : null;
+}
+
+/** puts the slashes in while a date is typed: 23122026 → 23/12/2026, 5/1/ → 05/01/ */
+export function maskDmy(text: string): string {
+  const padded = text.replace(/^(\d)\D/, "0$1/").replace(/^(\d\d)\D?(\d)\D/, "$1/0$2/");
+  const d = padded.replace(/\D/g, "").slice(0, 8);
+  return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join("/");
+}

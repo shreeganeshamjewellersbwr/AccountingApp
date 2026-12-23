@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { Badge, Card, Row, cn } from "@/components/ui";
 import { billTypeLabel, labourPerGram, rupee } from "@/lib/billing";
 import { productLabel } from "@/lib/products";
-import { fmtDateTime, rs } from "@/lib/format";
+import { fmtBillDate, fmtDateTime, rs } from "@/lib/format";
 import { makeT } from "@/lib/i18n";
 import { requireUser } from "@/server/auth";
 import { getBill } from "@/server/bills";
@@ -46,7 +46,7 @@ export default async function BillPage({ params }: PageProps<"/billing/bills/[id
             {t("Bill No.", "बिल नं.")} {bill.billNo}
           </h1>
           <p className="text-[14.5px] text-ink-2">
-            {fmtDateTime(bill.createdAt)}
+            {fmtBillDate(bill.billDate, bill.createdAt)}
             {bill.createdBy ? ` · ${bill.createdBy}` : ""}
             {bill.cancelledAt ? ` · ${t("cancelled", "रद्द")} ${fmtDateTime(bill.cancelledAt)}` : ""}
           </p>

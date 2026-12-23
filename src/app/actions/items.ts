@@ -13,6 +13,7 @@ import { presetsOf } from "@/lib/products";
 import { makeT, type T } from "@/lib/i18n";
 import { errorMessage, type ActionResult } from "@/lib/result";
 import { requireOwner, requireUser } from "@/server/auth";
+import { barcodeValue, isShortCode } from "@/lib/barcode";
 import { typeTag } from "@/lib/tag-prefix";
 import { getT } from "@/server/i18n";
 import { storePhoto } from "@/server/photos";
@@ -125,6 +126,14 @@ async function tagTaken(tx: Tx, tag: string, exceptId?: number) {
   return hit != null && hit.id !== exceptId;
 }
 
+/** another tag (maybe typed by hand, like KHK0012) already has this number in its barcode */
+async function barcodeTaken(tx: Tx, tag: string) {
+  const code = barcodeValue(tag);
+  if (!isShortCode(code)) return false;
+  const [hit] = await tx.select({ id: items.id }).from(items).where(sql`regexp_replace(${items.tag}, '^\\D*', '') = ${code}`).limit(1);
+  return hit != null;
+}
+
 /** adds one entry inside a transaction that has locked the settings row; returns its tag */
 async function insertEntry(
   tx: Tx,
@@ -139,7 +148,7 @@ async function insertEntry(
     let n = cfg.tagSeq;
     // letters by type, numbers from the one shared counter (the barcode carries only the number)
     tag = typeTag(values.type, n, cfg.tagPrefix);
-    while (await tagTaken(tx, tag)) tag = typeTag(values.type, ++n, cfg.tagPrefix);
+    while ((await tagTaken(tx, tag)) || (await barcodeTaken(tx, tag))) tag = typeTag(values.type, ++n, cfg.tagPrefix);
     await tx.update(settings).set({ tagSeq: n + 1 }).where(eq(settings.id, 1));
   } else if (await tagTaken(tx, tag)) {
     throw new Error(t(`Tag ${tag} is already on another item.`, `टैग ${tag} पहले से किसी और आइटम पर है।`));

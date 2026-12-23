@@ -13,6 +13,8 @@ import { AffixInput, Button, Card, Divider, Field, Input, StepTitle, cn } from "
 import { billSegments } from "@/lib/segments";
 import { billTotals, billTypeLabel, isStockType, lineCalc, priceMode, type BillType } from "@/lib/billing";
 import { addLineToDraft, blankLine, clearDraft, draftLineFromItem, updateDraft, useDraft, type Draft, type DraftLine } from "@/lib/bill-draft";
+import { DateInput } from "@/components/date-input";
+import { FIRST_BILL_DATE, isYmd, ymdToDmy } from "@/lib/dates";
 import { ProductPicker } from "@/components/product-picker";
 import { fmtDate, grams, rs } from "@/lib/format";
 import { productLabel } from "@/lib/products";
@@ -28,7 +30,7 @@ const int = (s: string) => s.replace(/\D/g, "");
 const g3 = (n: number) => (Math.round(n * 1000) / 1000).toLocaleString("en-IN", { maximumFractionDigits: 3 });
 
 /** a saved bill opened for changes (owner) */
-export type EditingBill = { id: number; billNo: number; date: string; draft: Draft };
+export type EditingBill = { id: number; billNo: number; draft: Draft };
 
 export function BillComposer({
   nextBillNo,
@@ -130,6 +132,8 @@ export function BillComposer({
   }
 
   function problem(): string | null {
+    if (d.date && (!isYmd(d.date) || d.date < FIRST_BILL_DATE)) return t("Enter the bill date like " + ymdToDmy(today) + ".", "बिल की तारीख ऐसे लिखें: " + ymdToDmy(today));
+    if (d.date > today) return t("The bill date cannot be after today.", "बिल की तारीख आज के बाद की नहीं हो सकती।");
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i];
       const c = calcs[i];
@@ -157,6 +161,8 @@ export function BillComposer({
     if (err) return void toast.error(err);
     start(async () => {
       const input = {
+        // not changed = today by the server's clock (the page may be open since yesterday)
+        billDate: d.date || (editing ? today : undefined),
         customerName: d.customerName,
         mobile: d.mobile,
         lines: lines.map((l) => ({ ...toInput(l), type: l.type, product: l.product.trim(), itemId: l.itemId })),
@@ -201,11 +207,14 @@ export function BillComposer({
               <div className="text-right">
                 <div className="text-[12.5px] text-muted">{t("Bill No.", "बिल नं.")}</div>
                 <div className="num font-display text-[22px] leading-tight font-semibold text-brand">#{editing ? editing.billNo : nextBillNo}</div>
-                <div className="num text-[12px] text-muted">{fmtDate(editing ? editing.date : today)}</div>
               </div>
             }
           />
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label={t("Bill date", "बिल की तारीख")} htmlFor="bill-date">
+              {/* an emptied box is " ", because "" means today */}
+              <DateInput id="bill-date" value={(d.date || today).trim()} max={today} onChange={(v) => updateDraft((x) => ({ ...x, date: v === today ? "" : v || " " }))} />
+            </Field>
             <Field label={t("Customer name", "ग्राहक का नाम")}>
               <Input
                 value={d.customerName}
@@ -331,7 +340,7 @@ export function BillComposer({
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between border-b border-line bg-surface-2 px-5 py-3.5">
             <div className="font-display text-[19px] font-semibold">{t("Bill summary", "बिल का हिसाब")}</div>
-            <div className="num text-[14px] font-semibold text-brand">#{nextBillNo}</div>
+            <div className="num text-[14px] font-semibold text-brand">#{editing ? editing.billNo : nextBillNo}</div>
           </div>
           <div className="px-5 py-3">
             <TotalRow

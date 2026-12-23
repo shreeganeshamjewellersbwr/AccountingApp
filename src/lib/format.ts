@@ -1,3 +1,5 @@
+import { todayIST } from "./dates";
+
 const inr = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 const inr2 = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const g3 = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
@@ -28,13 +30,13 @@ export function pct(n: number | null | undefined): string {
 
 const dateFmt = new Intl.DateTimeFormat("en-IN", {
   day: "2-digit",
-  month: "short",
+  month: "2-digit",
   year: "numeric",
   timeZone: "Asia/Kolkata",
 });
 const dateTimeFmt = new Intl.DateTimeFormat("en-IN", {
   day: "2-digit",
-  month: "short",
+  month: "2-digit",
   year: "numeric",
   hour: "numeric",
   minute: "2-digit",
@@ -48,7 +50,7 @@ const timeFmt = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
 });
 
-/** "2026-12-11" or Date → 11 Dec 2026 */
+/** "2026-12-11" or Date → 11/12/2026 */
 export function fmtDate(d: string | Date | null | undefined): string {
   if (!d) return "—";
   const date = typeof d === "string" ? new Date(d.length === 10 ? d + "T12:00:00+05:30" : d) : d;
@@ -58,6 +60,12 @@ export function fmtDate(d: string | Date | null | undefined): string {
 export function fmtDateTime(d: string | Date | null | undefined): string {
   if (!d) return "—";
   return dateTimeFmt.format(typeof d === "string" ? new Date(d) : d);
+}
+
+/** when a bill was made: its date, with the time if it was typed on that same day */
+export function fmtBillDate(billDate: string, createdAt: string | Date): string {
+  const at = new Date(createdAt);
+  return todayIST(at) === billDate ? fmtDateTime(at) : fmtDate(billDate);
 }
 
 export function fmtTime(d: string | Date | null | undefined): string {

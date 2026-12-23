@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChevronRight, ReceiptText } from "lucide-react";
 import { SubNav } from "@/components/client-ui";
 import { Badge, ButtonLink, Card, EmptyState, Input, PageHeader, cn } from "@/components/ui";
-import { fmtDate, fmtTime, rs } from "@/lib/format";
+import { fmtBillDate, rs } from "@/lib/format";
 import { isYmd } from "@/lib/dates";
 import { listBills } from "@/server/bills";
 import { getT } from "@/server/i18n";
@@ -72,7 +72,7 @@ export default async function BillsPage({ searchParams }: PageProps<"/billing/bi
                       )}
                     </div>
                     <div className="num text-[12.5px] text-muted">
-                      {fmtDate(b.billDate)} · {fmtTime(b.createdAt)} · {b.lineCount} {t(b.lineCount === 1 ? "item" : "items", "आइटम")}
+                      {fmtBillDate(b.billDate, b.createdAt)} · {b.lineCount} {t(b.lineCount === 1 ? "item" : "items", "आइटम")}
                       {b.mobile && b.customerName ? ` · ${b.mobile}` : ""}
                     </div>
                   </div>

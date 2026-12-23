@@ -29,6 +29,8 @@ export type DraftLine = {
 };
 
 export type Draft = {
+  /** YYYY-MM-DD; "" = today; a half-typed date stays as typed */
+  date: string;
   customerName: string;
   mobile: string;
   lines: DraftLine[];
@@ -48,7 +50,7 @@ export function blankLine(type: BillType = "925", rate = ""): DraftLine {
   return { key: newKey(), type, product: "", qty: "1", weight: "", rate, labour: "", discount: "", itemId: null, tag: "" };
 }
 
-export const EMPTY_DRAFT: Draft = { customerName: "", mobile: "", lines: [], cash: "", upi: "", bank: "", note: "" };
+export const EMPTY_DRAFT: Draft = { date: "", customerName: "", mobile: "", lines: [], cash: "", upi: "", bank: "", note: "" };
 
 let cache: Draft | null = null;
 const listeners = new Set<() => void>();

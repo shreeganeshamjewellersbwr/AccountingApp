@@ -3,14 +3,15 @@
 import { purityLabel } from "@/lib/calc";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCheck, Lock, Printer, Search } from "lucide-react";
+import { CheckCheck, Lock, Plus, Printer, Search } from "lucide-react";
 import { toast } from "sonner";
-import { Chip, Segmented } from "@/components/client-ui";
+import { Chip, Segmented, choiceKeys } from "@/components/client-ui";
 import { Label, TEMPLATES, type CodeType, type LabelItem, type LabelTemplate } from "@/components/labels";
 import { DEFAULT_LABEL_FIELDS, LABEL_FIELDS, parseLabelFields, type LabelField } from "@/lib/label-fields";
 import { useLang, useT } from "@/components/lang";
-import { Badge, Button, Card, EmptyState, Input, cn } from "@/components/ui";
+import { Badge, Button, ButtonLink, Card, EmptyState, Input, cn } from "@/components/ui";
 import { billTypeLabel } from "@/lib/billing";
+import { stockSegments } from "@/lib/segments";
 import { productLabel } from "@/lib/products";
 import type { Lang } from "@/lib/i18n";
 import { grams } from "@/lib/format";
@@ -39,6 +40,8 @@ export function LabelStudio({
   const tr = useT();
   const lang = useLang();
   const [view, setView] = useState<"pending" | "all">(preselect.length ? "all" : "pending");
+  /** "" = all segments */
+  const [seg, setSeg] = useState("");
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<Set<number>>(() => new Set(preselect));
   const [template, setTemplate] = useState<LabelTemplate>(defaultTemplate);
@@ -64,6 +67,7 @@ export function LabelStudio({
     const term = q.trim().toLowerCase();
     return items.filter(
       (it) =>
+        (!seg || it.type === seg) &&
         (view === "all" || !it.labelPrintedAt || selected.has(it.id)) &&
         (!term ||
           it.tag.toLowerCase().includes(term) ||
@@ -72,10 +76,21 @@ export function LabelStudio({
           it.supplier.toLowerCase().includes(term) ||
           it.name.toLowerCase().includes(term)),
     );
-  }, [items, view, q, selected]);
+  }, [items, view, seg, q, selected]);
 
   const chosen = items.filter((it) => selected.has(it.id));
-  const pendingCount = items.filter((it) => !it.labelPrintedAt).length;
+  const inSeg = seg ? items.filter((it) => it.type === seg) : items;
+  const pendingCount = inSeg.filter((it) => !it.labelPrintedAt).length;
+  // the segments in use, and any older one that still has stock; each with how many tags the list would show
+  const inView = view === "all" ? items : items.filter((it) => !it.labelPrintedAt);
+  const segs = [...new Set([...stockSegments().map((s) => s.id as string), ...items.map((it) => it.type)])].map((id) => ({ id, n: inView.filter((it) => it.type === id).length }));
+  const segName = seg ? billTypeLabel(seg, lang) : "";
+
+  function pickSegment(id: string) {
+    setSeg(id);
+    // print only what is on screen: tags ticked in another segment are let go
+    if (id) setSelected((s) => new Set(items.filter((it) => it.type === id && s.has(it.id)).map((it) => it.id)));
+  }
   const allVisibleSelected = visible.length > 0 && visible.every((it) => selected.has(it.id));
 
   function toggle(id: number) {
@@ -102,13 +117,26 @@ export function LabelStudio({
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
       {/* item picker */}
       <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-4 py-3">
+          <div role="group" onKeyDown={choiceKeys} aria-label={tr("Segment", "सेगमेंट")} className="flex min-w-0 basis-full flex-wrap gap-1.5 sm:flex-1 sm:basis-0">
+            {[{ id: "", n: inView.length }, ...segs].map((s) => (
+              <Chip key={s.id} active={seg === s.id} onClick={() => pickSegment(s.id)}>
+                {s.id ? billTypeLabel(s.id, lang) : tr("All", "सभी")}
+                {s.n > 0 && <span className="opacity-70"> {s.n}</span>}
+              </Chip>
+            ))}
+          </div>
+          <ButtonLink href={seg ? `/goods/new?type=${encodeURIComponent(seg)}` : "/goods/new"} size="sm" className="max-sm:mt-1.5 max-sm:w-full">
+            <Plus /> {seg ? tr(`New ${segName} tag`, `नया ${segName} टैग`) : tr("New tag", "नया टैग")}
+          </ButtonLink>
+        </div>
         <div className="flex flex-col gap-2.5 border-b border-line p-4 sm:flex-row sm:items-center">
           <Segmented
             value={view}
             onChange={setView}
             options={[
               { value: "pending", label: `${tr("No label", "बिना लेबल")} (${pendingCount})` },
-              { value: "all", label: `${tr("All stock", "सभी स्टॉक")} (${items.length})` },
+              { value: "all", label: `${tr("All stock", "सभी स्टॉक")} (${inSeg.length})` },
             ]}
           />
           <div className="relative flex-1">
@@ -119,8 +147,20 @@ export function LabelStudio({
         {visible.length === 0 ? (
           <EmptyState
             icon={<CheckCheck />}
-            title={view === "pending" ? tr("Every item has a printed label", "सभी आइटम के लेबल छप चुके हैं") : tr("No items found", "कोई आइटम नहीं मिला")}
-            text={view === "pending" ? tr("To reprint, choose “All stock”.", "दोबारा छापने के लिए “सभी स्टॉक” चुनें।") : undefined}
+            title={
+              !inSeg.length
+                ? tr(`No ${segName ? segName + " " : ""}stock yet`, `अभी ${segName ? segName + " का " : ""}कोई स्टॉक नहीं`)
+                : view === "pending" && !q.trim()
+                  ? tr("Every item has a printed label", "सभी आइटम के लेबल छप चुके हैं")
+                  : tr("No items found", "कोई आइटम नहीं मिला")
+            }
+            text={
+              !inSeg.length
+                ? tr("Add the stock: its tag number and barcode are made by themselves.", "स्टॉक जोड़ें: टैग नंबर और बारकोड अपने आप बनेंगे।")
+                : view === "pending" && !q.trim()
+                  ? tr("To reprint, choose “All stock”.", "दोबारा छापने के लिए “सभी स्टॉक” चुनें।")
+                  : undefined
+            }
           />
         ) : (
           <>
@@ -151,7 +191,8 @@ export function LabelStudio({
                         {it.name && <span className="text-ink-2"> · {it.name}</span>}
                       </div>
                       <div className="num text-[12.5px] text-muted">
-                        {it.tag} · {grams(it.netWt)} · {purityLabel(it.purity)}
+                        {it.tag}
+                        {it.netWt > 0 && ` · ${grams(it.netWt)} · ${purityLabel(it.purity)}`}
                       </div>
                     </div>
                     {it.labelPrintedAt ? <Badge tone="silver">{tr("Printed", "छपा")}</Badge> : <Badge tone="warn">{tr("New", "नया")}</Badge>}

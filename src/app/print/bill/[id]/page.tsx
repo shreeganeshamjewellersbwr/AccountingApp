@@ -32,6 +32,7 @@ async function ReceiptData({
         bill={{
           id: bill.id,
           billNo: bill.billNo,
+          billDate: bill.billDate,
           createdAt: bill.createdAt.toISOString(),
           customerName: bill.customerName,
           mobile: bill.mobile,

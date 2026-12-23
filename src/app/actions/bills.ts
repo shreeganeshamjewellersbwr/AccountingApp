@@ -10,7 +10,7 @@ import { isBillType } from "@/lib/billing";
 import { cleanMobile, customerKey } from "@/lib/format";
 import { makeT, type T } from "@/lib/i18n";
 import { errorMessage, type ActionResult } from "@/lib/result";
-import { todayIST } from "@/lib/dates";
+import { FIRST_BILL_DATE, isYmd, todayIST } from "@/lib/dates";
 import { isSoldOut, lineNeed, planTakes } from "@/lib/stock";
 import { requireOwner, requireUser } from "@/server/auth";
 import { getT } from "@/server/i18n";
@@ -19,6 +19,12 @@ const money = z.number().min(0).max(100_000_000);
 
 const billInput = (tt: T) =>
   z.object({
+    /** YYYY-MM-DD; not sent = today for a new bill, unchanged for a saved one */
+    billDate: z
+      .string()
+      .refine((d) => isYmd(d) && d >= FIRST_BILL_DATE, tt("Enter the bill date like 23/12/2026.", "बिल की तारीख ऐसे लिखें: 23/12/2026"))
+      .refine((d) => d <= todayIST(), tt("The bill date cannot be after today.", "बिल की तारीख आज के बाद की नहीं हो सकती।"))
+      .optional(),
     customerName: z.string().trim().max(120).default(""),
     mobile: z.string().trim().max(20).default(""),
     lines: z
@@ -206,7 +212,7 @@ export async function createBill(raw: BillInputType): Promise<ActionResult<{ id:
       const billNo = seq.billSeq;
       const [bill] = await tx
         .insert(bills)
-        .values({ billNo, billDate: todayIST(), ...header(v, mobile, t), createdBy: user.name })
+        .values({ billNo, billDate: v.billDate ?? todayIST(), ...header(v, mobile, t), createdBy: user.name })
         .returning({ id: bills.id });
       await tx.update(settings).set({ billSeq: billNo + 1 }).where(eq(settings.id, 1));
       await writeLines(tx, bill.id, billNo, v.lines);
@@ -220,7 +226,7 @@ export async function createBill(raw: BillInputType): Promise<ActionResult<{ id:
   }
 }
 
-/** owner: change a saved bill. Its stock goes back first, then the new lines take theirs; number and date stay. */
+/** owner: change a saved bill. Its stock goes back first, then the new lines take theirs; the number stays. */
 export async function updateBill(id: number, raw: BillInputType): Promise<ActionResult<{ id: number; billNo: number }>> {
   let tt = makeT("en");
   try {
@@ -239,7 +245,7 @@ export async function updateBill(id: number, raw: BillInputType): Promise<Action
       await returnStock(tx, id);
       await tx.delete(billLines).where(eq(billLines.billId, id));
       await checkScanned(tx, itemIds, tt);
-      await tx.update(bills).set(header(v, mobile, t)).where(eq(bills.id, id));
+      await tx.update(bills).set({ ...header(v, mobile, t), ...(v.billDate ? { billDate: v.billDate } : {}) }).where(eq(bills.id, id));
       await writeLines(tx, id, bill.billNo, v.lines);
       return { id, billNo: bill.billNo };
     });

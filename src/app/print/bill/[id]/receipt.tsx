@@ -7,12 +7,13 @@ import { useT } from "@/components/lang";
 import { Button, ButtonLink } from "@/components/ui";
 import { billTypeLabel, labourPerGram, rupee } from "@/lib/billing";
 import { productLabel } from "@/lib/products";
-import { fmtDateTime } from "@/lib/format";
+import { fmtBillDate } from "@/lib/format";
 import { makeT, type Lang } from "@/lib/i18n";
 
 type Bill = {
   id: number;
   billNo: number;
+  billDate: string;
   createdAt: string;
   customerName: string;
   mobile: string;
@@ -127,7 +128,7 @@ export function Receipt({
             <span>
               {t("Bill No.", "बिल नं.")} {bill.billNo}
             </span>
-            <span className="font-normal">{fmtDateTime(new Date(bill.createdAt))}</span>
+            <span className="font-normal">{fmtBillDate(bill.billDate, bill.createdAt)}</span>
           </div>
           {bill.cancelled && <div className="text-center font-black">*** {t("CANCELLED", "रद्द")} ***</div>}
           {(bill.customerName || bill.mobile) && (
