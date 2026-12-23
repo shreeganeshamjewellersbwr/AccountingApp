@@ -7,6 +7,9 @@ const dev = process.env.NODE_ENV !== "production";
  * app itself. Next.js needs 'unsafe-inline' for its inline bootstrap scripts (a nonce would make
  * every page dynamic); the barcode scanner needs 'wasm-unsafe-eval' for its WebAssembly engine.
  * Item photos may come from a Vercel Blob store. Dev mode adds eval and the HMR websocket.
+ * The print page may talk to the SGJ Tag Printer helper on the shop's own computer
+ * (127.0.0.1:17777, plain http, so no upgrade-insecure-requests: every address here is https
+ * or this computer anyway, and HSTS keeps the site itself on https).
  */
 const csp = [
   "default-src 'self'",
@@ -14,7 +17,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com",
   "font-src 'self' data:",
-  `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+  `connect-src 'self' http://127.0.0.1:17777${dev ? " ws: wss:" : ""}`,
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
@@ -23,7 +26,6 @@ const csp = [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
-  ...(dev ? [] : ["upgrade-insecure-requests"]),
 ].join("; ");
 
 const securityHeaders = [

@@ -14,7 +14,7 @@ English and shown in Hindi to Hindi users; search finds them in either language.
 | --- | --- |
 | **Billing** (बिलिंग) | Auto bill number, customer name, optional mobile. Product lines with type (92.5, Gifting, Jhewar, MRP, Gold), product, qty, weight per piece (g), rate ₹/g, labour per piece and discount: **amount = qty × (weight × rate + labour) − discount**. Each type has its own product list, and new products can be added from the bill. Payment by cash / UPI / bank; anything unpaid is balance due. Cancel (owner). Bill printing is not built yet. |
 | **Goods** (माल) | Add an item with photo, weights, purity, labour and purchase data. Shows the live sale price, cost and profit. Includes lot entry ("Save & next"), copy, edit and filters. **Add many from Excel**: pick a segment and download its own template (only that segment's columns; Item and Purity are dropdowns; no supplier, date, bill no or purchase rates), fill it in Excel and choose it; the sheet name tells the app the segment. **Purchase details** (owner, on the Stock page): Download Excel lists the in-stock tags missing a purchase cost or supplier; fill the yellow columns (supplier, date, bill no, rates), upload it, and they are saved. |
-| **Barcode** (बारकोड) | Label studio (folding tag 91×18, thermal 50×25, A4 3×8 sheet; Code128 or QR), print page, camera/scanner lookup. A segment can be set in Settings to print its tags without a barcode (Zewar is, by default). |
+| **Barcode** (बारकोड) | Label studio (folding tag 91×15, thermal 50×25, A4 3×8 sheet; Code128 or QR), print page, camera/scanner lookup. A segment can be set in Settings to print its tags without a barcode. Folding tags print straight to the shop's label printer through the SGJ Tag Printer helper (below). |
 | **Reports** (रिपोर्ट) | Today (sales, money received, balance due, purchases, sales by type), sales and purchases by day, stock by category, balance-due ledger with payments, supplier purchases (owner), stock silver rate, CSV export |
 
 Roles: **owner** sees everything; **staff** never receive purchase price, cost or
@@ -86,6 +86,8 @@ src/
   app/actions/      server actions (all writes; validated with zod, role-checked)
   app/api/          item search, photos, CSV export
   app/print/labels  label print page (outside the app shell)
+  lib/tag-printer   folding tag → printer code (TSPL), sent to the helper
+tools/tag-printer   SGJ Tag Printer helper for the shop PC
   db/               schema + connection (Neon in production, PGlite locally)
   lib/billing.ts    bill line and bill total formulas (unit-tested)
   lib/calc.ts       stock item price and weight formulas (unit-tested)
@@ -97,3 +99,18 @@ drizzle/            SQL migrations (generate with `npm run db:generate`)
 
 Changing the schema: edit `src/db/schema.ts`, run `npm run db:generate`, commit the
 new file in `drizzle/`. It is applied on the next deploy, or locally on next start.
+
+## SGJ Tag Printer (shop PC)
+
+Folding tags go straight to the label printer (TSPL, 203 dpi, Windows queue
+`4BARCODE 4B-2054TG`) without the print window. The app draws each tag, turns it into the
+printer's code with the settings approved on paper (darkness 8, speed 3) and sends it to a small
+helper on the computer the printer is plugged into, at `http://127.0.0.1:17777`. The helper only
+listens on that computer and only takes jobs from the app's own addresses.
+
+- Install or update (needs Node.js): `powershell -ExecutionPolicy Bypass -File tools/tag-printer/install.ps1`.
+  It starts with Windows, hidden. Remove with `uninstall.ps1`.
+- Another printer name: set `SGJ_TAG_PRINTER` before starting it.
+- If the helper is not running, the print page falls back to the browser's print window.
+- **Calibrate** on the print page makes the printer measure the tag and gap again (after a new roll).
+- Chrome may ask once to let the site reach devices on this computer: allow it.

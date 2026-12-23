@@ -188,7 +188,8 @@ export function Label({
   const withCode = hasBarcode(item.type);
 
   if (template === "tag2") {
-    // fixed layout: the front flap stays with the shop, the back flap is what the customer reads
+    // fixed layout: the front flap stays with the shop, the back flap is what the customer reads.
+    // Bold (700), not heavier: thick strokes spread on the thermal print (approved on paper, Dec 2026).
     const tr = makeT(lang);
     // silver rate + labour, written the shop's way: "Sil+ 25"
     const labour = `Sil+ ${item.labour}`;
@@ -215,21 +216,21 @@ export function Label({
           <div className="flex items-center gap-[0.6mm]">
             <div className="flex flex-col items-center">
               {withCode && <Code value={item.tag} type={code} className={code === "qr" ? "h-[8mm] w-[8mm] shrink-0" : "h-[7mm]"} />}
-              <div className={cn("num font-black tracking-tight", withCode ? "mt-[0.3mm] text-[8.5pt]" : "text-[12pt]")}>{item.tag}</div>
+              <div className={cn("num font-bold tracking-tight", withCode ? "mt-[0.3mm] text-[8.5pt]" : "text-[12pt]")}>{item.tag}</div>
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/sgj-mark-print.png" alt="" className="h-[9.5mm] w-auto shrink-0 object-contain" />
           </div>
-          <div className="num max-w-full truncate text-[7pt] font-extrabold tracking-tight">{front || "\u00a0"}</div>
+          <div className="num max-w-full truncate text-[7pt] font-bold tracking-tight">{front || "\u00a0"}</div>
         </div>
         {/* fold */}
         <div className="shrink-0" style={{ width: "3mm" }} />
         {/* back flap */}
         <div className="flex h-full items-center justify-center overflow-hidden" style={{ width: "33mm" }}>
-          <div className="num max-w-full text-[8.5pt] font-extrabold leading-[1.1]">
-            <div className="truncate text-[9.5pt] font-black">{productLabel(item.category, lang)}</div>
+          <div className="num max-w-full text-[8.5pt] font-bold leading-[1.1]">
+            <div className="truncate text-[9.5pt] font-bold">{productLabel(item.category, lang)}</div>
             {isMrp ? (
-              <div className="truncate text-[10pt] font-black">MRP ₹{mrp != null ? inr(mrp) : "—"}</div>
+              <div className="truncate text-[10pt] font-bold">MRP ₹{mrp != null ? inr(mrp) : "—"}</div>
             ) : (
               <>
                 <div className="truncate">

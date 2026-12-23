@@ -2,14 +2,35 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowLeft, ArrowUp, CheckCheck, Printer } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  CheckCheck,
+  Crosshair,
+  Printer,
+} from "lucide-react";
 import { toast } from "sonner";
 import { markLabelsPrinted } from "@/app/actions/labels";
-import { Label, TEMPLATES, type CodeType, type LabelItem, type LabelTemplate } from "@/components/labels";
+import {
+  Label,
+  TEMPLATES,
+  type CodeType,
+  type LabelItem,
+  type LabelTemplate,
+} from "@/components/labels";
 import type { LabelField } from "@/lib/label-fields";
 import { useLang, useT } from "@/components/lang";
 import { Button } from "@/components/ui";
 import type { Lang } from "@/lib/i18n";
+import {
+  CALIBRATE_JOB,
+  helperStatus,
+  printerBits,
+  rasterLabel,
+  sendToPrinter,
+  tsplJob,
+} from "@/lib/tag-printer";
 
 export function PrintLabels({
   items,
@@ -36,10 +57,28 @@ export function PrintLabels({
   const [marked, setMarked] = useState(false);
   const t = TEMPLATES[template];
 
+  // Folding tags go straight to the label printer when the SGJ Tag Printer helper runs on this computer
+  const [helper, setHelper] = useState<"checking" | "ready" | "none">(
+    template === "tag2" ? "checking" : "none",
+  );
+  const [sending, setSending] = useState(false);
+  useEffect(() => {
+    if (template !== "tag2") return;
+    let live = true;
+    helperStatus().then((s) => live && setHelper(s?.ok ? "ready" : "none"));
+    return () => {
+      live = false;
+    };
+  }, [template]);
+  const direct = helper === "ready";
+
   // Fine position for label printers: + moves the print down the tag, in mm.
   // Kept on this computer only, since it depends on the printer and the roll.
   // v3: the page became the real 15 mm tag; offsets saved for the old 18 mm page start again from 0
-  const offsetKey = `sgj-label-offset-v3-${template}`;
+  // straight-to-printer has its own, since its starting place is the approved print
+  const offsetKey = direct
+    ? "sgj-tagprinter-offset"
+    : `sgj-label-offset-v3-${template}`;
   const canNudge = template !== "a4";
   const [offset, setOffset] = useState(0);
   useEffect(() => {
@@ -66,20 +105,74 @@ export function PrintLabels({
         .label-sheet.single > *:not(:last-child) { break-after: page; page-break-after: always; }
       }`;
     document.head.appendChild(style);
+    return () => style.remove();
+  }, [t.page]);
+
+  // the print dialog opens by itself, unless the tags go straight to the label printer
+  useEffect(() => {
+    if (!items.length || helper !== "none") return;
     // give barcodes a moment to draw, then open the print dialog once
-    const timer = setTimeout(() => items.length && window.print(), 700);
-    return () => {
-      clearTimeout(timer);
-      style.remove();
-    };
-  }, [t.page, items.length]);
+    const timer = setTimeout(() => window.print(), 700);
+    return () => clearTimeout(timer);
+  }, [items.length, helper]);
+
+  async function printDirect() {
+    setSending(true);
+    try {
+      const boxes = Array.from(
+        document.querySelectorAll<HTMLElement>(".label-sheet .label-box"),
+      );
+      const tags = [];
+      for (const box of boxes)
+        tags.push(printerBits(await rasterLabel(box), Math.round(offset * 8)));
+      await sendToPrinter(tsplJob(tags));
+      toast.success(
+        tr(
+          `${tags.length} tag(s) sent to the printer`,
+          `${tags.length} टैग प्रिंटर को भेजे`,
+        ),
+      );
+    } catch (e) {
+      toast.error(
+        e instanceof Error ? e.message : tr("Could not print.", "प्रिंट नहीं हुआ।"),
+      );
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function calibrate() {
+    setSending(true);
+    try {
+      await sendToPrinter(CALIBRATE_JOB());
+      toast.success(
+        tr(
+          "The printer is measuring the tags — tear off the blank ones it feeds.",
+          "प्रिंटर टैग नाप रहा है — जो खाली टैग निकलें उन्हें फाड़ दें।",
+        ),
+      );
+    } catch (e) {
+      toast.error(
+        e instanceof Error
+          ? e.message
+          : tr("Could not reach the printer.", "प्रिंटर तक नहीं पहुँचे।"),
+      );
+    } finally {
+      setSending(false);
+    }
+  }
 
   function mark() {
     start(async () => {
       const res = await markLabelsPrinted(items.map((i) => i.id));
       if (!res.ok) return void toast.error(res.error);
       setMarked(true);
-      toast.success(tr(`${res.data!.count} item(s) marked “label printed”`, `${res.data!.count} आइटम “लेबल छपा” मार्क हुए`));
+      toast.success(
+        tr(
+          `${res.data!.count} item(s) marked “label printed”`,
+          `${res.data!.count} आइटम “लेबल छपा” मार्क हुए`,
+        ),
+      );
     });
   }
 
@@ -90,12 +183,17 @@ export function PrintLabels({
           <ArrowLeft /> {tr("Barcode", "बारकोड")}
         </Button>
         <div className="text-[13.5px] text-ink-2">
-          {items.length} {tr("labels", "लेबल")} · {t.name[lang]} · <span className="num">{t.size[lang]}</span>
+          {items.length} {tr("labels", "लेबल")} · {t.name[lang]} ·{" "}
+          <span className="num">{t.size[lang]}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {canNudge && (
             <div className="flex items-center gap-0.5 rounded-lg border border-line px-1 py-0.5">
-              <Button variant="ghost" onClick={() => nudge(-0.5)} aria-label={tr("Move print up", "छपाई ऊपर करें")}>
+              <Button
+                variant="ghost"
+                onClick={() => nudge(-0.5)}
+                aria-label={tr("Move print up", "छपाई ऊपर करें")}
+              >
                 <ArrowUp />
               </Button>
               <span className="num min-w-[96px] text-center text-[12.5px] text-ink-2">
@@ -105,28 +203,77 @@ export function PrintLabels({
                     ? tr(`${offset} mm lower`, `${offset} mm नीचे`)
                     : tr(`${-offset} mm higher`, `${-offset} mm ऊपर`)}
               </span>
-              <Button variant="ghost" onClick={() => nudge(0.5)} aria-label={tr("Move print down", "छपाई नीचे करें")}>
+              <Button
+                variant="ghost"
+                onClick={() => nudge(0.5)}
+                aria-label={tr("Move print down", "छपाई नीचे करें")}
+              >
                 <ArrowDown />
               </Button>
             </div>
           )}
-          <Button variant="outline" onClick={mark} disabled={pending || marked || !items.length}>
-            <CheckCheck /> {marked ? tr("Marked", "मार्क हो गया") : tr("Printed — mark them", "छप गए — मार्क करें")}
+          <Button
+            variant="outline"
+            onClick={mark}
+            disabled={pending || marked || !items.length}
+          >
+            <CheckCheck />{" "}
+            {marked
+              ? tr("Marked", "मार्क हो गया")
+              : tr("Printed — mark them", "छप गए — मार्क करें")}
           </Button>
-          <Button onClick={() => window.print()} disabled={!items.length}>
-            <Printer /> {tr("Print", "प्रिंट")}
-          </Button>
+          {direct && (
+            <Button
+              variant="outline"
+              onClick={calibrate}
+              disabled={sending}
+              title={tr(
+                "After a new roll, or if tags slip",
+                "नया रोल लगाने पर, या टैग खिसकें तो",
+              )}
+            >
+              <Crosshair /> {tr("Calibrate", "कैलिब्रेट")}
+            </Button>
+          )}
+          {direct ? (
+            <Button onClick={printDirect} disabled={!items.length || sending}>
+              <Printer />{" "}
+              {sending
+                ? tr("Printing…", "छप रहा…")
+                : tr(`Print ${items.length} tag(s)`, `${items.length} टैग छापें`)}
+            </Button>
+          ) : (
+            <Button
+              onClick={() => window.print()}
+              disabled={!items.length || helper === "checking"}
+            >
+              <Printer /> {tr("Print", "प्रिंट")}
+            </Button>
+          )}
         </div>
       </div>
 
       <div className="no-print mx-auto max-w-3xl px-4 pt-3 text-center text-[12.5px] text-muted">
-        {tr(
-          template === "a4"
-            ? `In the print dialog set paper size “A4”, margins “None”, scale 100%.`
-            : `In the print dialog set paper size “${template === "tag2" ? "SGJ Tag 15 (91 × 15 mm)" : t.size.en}”, margins “None”, scale 100%. Print too high or low? Use the ↑ ↓ buttons above.`,
-          template === "a4"
-            ? `प्रिंट डायलॉग में पेपर साइज़ “A4” और मार्जिन “कोई नहीं / None” रखें, स्केल 100%।`
-            : `प्रिंट डायलॉग में पेपर साइज़ “${template === "tag2" ? "SGJ Tag 15 (91 × 15 mm)" : t.size.en}” और मार्जिन “कोई नहीं / None” रखें, स्केल 100%। छपाई ऊपर या नीचे हो तो ऊपर के ↑ ↓ बटन दबाएँ।`,
+        {direct
+          ? tr(
+              "Tags go straight to the label printer. Tags slipping across two? Press Calibrate once. Print a little high or low? Use ↑ ↓.",
+              "टैग सीधे लेबल प्रिंटर पर छपते हैं। टैग दो पर खिसकें तो एक बार “कैलिब्रेट” दबाएँ। छपाई थोड़ी ऊपर या नीचे हो तो ↑ ↓ दबाएँ।",
+            )
+          : tr(
+              template === "a4"
+                ? `In the print dialog set paper size “A4”, margins “None”, scale 100%.`
+                : `In the print dialog set paper size “${template === "tag2" ? "SGJ Tag 15 (91 × 15 mm)" : t.size.en}”, margins “None”, scale 100%. Print too high or low? Use the ↑ ↓ buttons above.`,
+              template === "a4"
+                ? `प्रिंट डायलॉग में पेपर साइज़ “A4” और मार्जिन “कोई नहीं / None” रखें, स्केल 100%।`
+                : `प्रिंट डायलॉग में पेपर साइज़ “${template === "tag2" ? "SGJ Tag 15 (91 × 15 mm)" : t.size.en}” और मार्जिन “कोई नहीं / None” रखें, स्केल 100%। छपाई ऊपर या नीचे हो तो ऊपर के ↑ ↓ बटन दबाएँ।`,
+            )}
+        {template === "tag2" && helper === "none" && (
+          <div className="mt-1">
+            {tr(
+              "Tip: the SGJ Tag Printer helper is not running on this computer, so the print window is used.",
+              "सुझाव: इस कंप्यूटर पर SGJ Tag Printer नहीं चल रहा, इसलिए प्रिंट विंडो से छपेगा।",
+            )}
+          </div>
         )}
       </div>
 
@@ -140,11 +287,31 @@ export function PrintLabels({
         {items.map((it) => (
           <div
             key={it.id}
-            className={canNudge ? "overflow-hidden shadow-[0_4px_14px_-6px_rgb(0_0_0/0.35)] ring-1 ring-black/10 print:shadow-none print:ring-0" : ""}
-            style={canNudge ? { width: `${t.w}mm`, height: `${t.h}mm` } : undefined}
+            className={
+              canNudge
+                ? "overflow-hidden shadow-[0_4px_14px_-6px_rgb(0_0_0/0.35)] ring-1 ring-black/10 print:shadow-none print:ring-0"
+                : ""
+            }
+            style={
+              canNudge ? { width: `${t.w}mm`, height: `${t.h}mm` } : undefined
+            }
           >
-            <div style={offset && canNudge ? { transform: `translateY(${offset}mm)` } : undefined}>
-              <Label lang={printLang} item={it} template={template} code={code} shopName={shopName} priceCode={priceCode} fields={fields} />
+            <div
+              style={
+                offset && canNudge
+                  ? { transform: `translateY(${offset}mm)` }
+                  : undefined
+              }
+            >
+              <Label
+                lang={printLang}
+                item={it}
+                template={template}
+                code={code}
+                shopName={shopName}
+                priceCode={priceCode}
+                fields={fields}
+              />
             </div>
           </div>
         ))}
