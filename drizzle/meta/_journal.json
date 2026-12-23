@@ -64,6 +64,13 @@
       "when": 1798003371720,
       "tag": "0008_zewar_barcode_on",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798018958371,
+      "tag": "0009_daily_expenses",
+      "breakpoints": true
     }
   ]
 }

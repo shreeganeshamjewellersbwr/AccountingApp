@@ -22,5 +22,8 @@ export function startOfMonth(dateStr: string): string {
 }
 
 export function isYmd(s: unknown): s is string {
-  return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  // a real day: 2026-02-31 would make the database refuse the query
+  const d = new Date(s + "T12:00:00Z");
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }

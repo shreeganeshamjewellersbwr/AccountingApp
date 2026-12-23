@@ -105,6 +105,16 @@ async function Home() {
           title: t("Stock", "स्टॉक"),
           text: t("What is in the shop", "दुकान में क्या है"),
         },
+    ...(user.isOwner
+      ? [
+          {
+            href: "/expenses",
+            icon: Wallet,
+            title: t("Daily expenses", "रोज़ का खर्च"),
+            text: t("Chai, auto, juice…", "चाय, ऑटो, जूस…"),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -124,13 +134,13 @@ async function Home() {
       {/* what to do */}
       <section>
         <h2 className="mb-3 font-display text-[21px] font-semibold">{t("What would you like to do?", "क्या करना है?")}</h2>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className={cn("grid grid-cols-2 gap-3", user.isOwner ? "lg:grid-cols-5" : "lg:grid-cols-4")}>
           {tiles.map(({ href, icon: Icon, title, text, primary }) => (
             <Link
               key={href}
               href={href}
               className={cn(
-                "group relative flex min-h-36 flex-col rounded-[var(--radius-card)] border p-4 transition-all hover:-translate-y-0.5 hover:shadow-[var(--shadow-lift)] sm:p-5",
+                "group relative flex min-h-36 flex-col max-lg:last:odd:col-span-2 rounded-[var(--radius-card)] border p-4 transition-all hover:-translate-y-0.5 hover:shadow-[var(--shadow-lift)] sm:p-5",
                 primary ? "border-brand bg-brand text-white" : "border-line bg-surface shadow-[var(--shadow-soft)]",
               )}
             >

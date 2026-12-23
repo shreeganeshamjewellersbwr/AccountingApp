@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChartColumn, Gem, House, ReceiptText, ScanBarcode, Settings } from "lucide-react";
+import { ChartColumn, Gem, House, ReceiptText, ScanBarcode, Settings, Wallet } from "lucide-react";
 import { cn } from "@/components/ui";
 import { useLang } from "@/components/lang";
 
@@ -14,7 +14,7 @@ export const NAV = [
   { href: "/reports", en: "Reports", hi: "रिपोर्ट", icon: ChartColumn, owner: true },
 ] as const;
 
-/** staff do not see Reports */
+/** staff do not see Reports and Expenses */
 const forRole = <T extends { href: string }>(list: readonly T[], owner: boolean) =>
   list.filter((n) => owner || !("owner" in n && n.owner));
 
@@ -33,7 +33,7 @@ export function TopNavFallback({ owner }: { owner: boolean }) {
   return <TopNavLinks isActive={() => false} owner={owner} />;
 }
 
-const TOP = [...NAV, { href: "/settings", en: "Settings", hi: "सेटिंग", icon: Settings }] as const;
+const TOP = [...NAV, { href: "/expenses", en: "Expenses", hi: "खर्च", icon: Wallet, owner: true }, { href: "/settings", en: "Settings", hi: "सेटिंग", icon: Settings }] as const;
 
 function TopNavLinks({ isActive, owner }: { isActive: (href: string) => boolean; owner: boolean }) {
   const lang = useLang();

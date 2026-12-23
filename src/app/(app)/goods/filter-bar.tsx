@@ -110,7 +110,7 @@ export function GoodsFilterBar({ filters }: { filters: StockFilters }) {
         </div>
       </div>
 
-      <div className="mt-3 grid gap-3 border-t border-line pt-3 lg:grid-cols-[auto_1fr] lg:items-center lg:gap-x-4">
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-line pt-3 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-y-3 lg:items-center lg:gap-x-4">
         <span className="text-[12.5px] font-semibold tracking-wide text-muted uppercase">{t("Segment", "सेगमेंट")}</span>
         <div role="radiogroup" onKeyDown={choiceKeys} className="flex flex-wrap gap-1.5">
           <Chip active={!filters.type} onClick={() => go({ type: "", category: "" })}>
@@ -137,27 +137,29 @@ export function GoodsFilterBar({ filters }: { filters: StockFilters }) {
         </div>
 
         <span className="text-[12.5px] font-semibold tracking-wide text-muted uppercase">{t("Added", "जोड़ा गया")}</span>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Segmented
+            size="sm"
+            className="max-w-full overflow-x-auto"
             value={range}
             onChange={pickRange}
             options={[
               { value: "any", label: t("Any time", "कभी भी") },
               { value: "today", label: t("Today", "आज") },
               { value: "week", label: t("7 days", "7 दिन") },
-              { value: "month", label: t("This month", "इस महीने") },
+              { value: "month", label: t("Month", "महीना") },
               { value: "custom", label: t("Dates…", "तारीख…") },
             ]}
           />
           {range === "custom" && (
-            <div className="flex items-center gap-1.5 text-[13.5px] text-ink-2">
+            <div className="flex w-full min-w-0 items-center gap-1.5 text-[13.5px] text-ink-2 sm:w-96">
               <Input
                 type="date"
                 aria-label={t("From", "से")}
                 value={filters.from}
                 max={filters.to || undefined}
                 onChange={(e) => go({ from: e.target.value })}
-                className="h-[38px] w-40 text-[13.5px]"
+                className="h-[38px] min-w-0 flex-1 text-[13.5px] max-sm:px-2"
               />
               {t("to", "से")}
               <Input
@@ -166,7 +168,7 @@ export function GoodsFilterBar({ filters }: { filters: StockFilters }) {
                 value={filters.to}
                 min={filters.from || undefined}
                 onChange={(e) => go({ to: e.target.value })}
-                className="h-[38px] w-40 text-[13.5px]"
+                className="h-[38px] min-w-0 flex-1 text-[13.5px] max-sm:px-2"
               />
               {lang === "hi" && "तक"}
             </div>

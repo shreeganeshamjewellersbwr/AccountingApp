@@ -271,6 +271,23 @@ export const payments = pgTable(
   (t) => [index("payments_customer_idx").on(t.customerKey)],
 );
 
+/* ───────────── shop expenses (chai, auto, …): owner only ───────────── */
+export const expenses = pgTable(
+  "expenses",
+  {
+    id: serial("id").primaryKey(),
+    spentOn: date("spent_on").notNull(),
+    /** what for: a preset (Chai, Auto…) or the owner's own word */
+    category: text("category").notNull(),
+    amount: money("amount").notNull(),
+    mode: text("mode").notNull().default("cash"), // cash | upi
+    note: text("note").notNull().default(""),
+    createdBy: text("created_by"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("expenses_day_idx").on(t.spentOn)],
+);
+
 /* ───────────── photos: used only when Vercel Blob is not configured ───────────── */
 export const photos = pgTable("photos", {
   id: serial("id").primaryKey(),
@@ -284,5 +301,6 @@ export type StockMove = typeof stockMoves.$inferSelect;
 export type Bill = typeof bills.$inferSelect;
 export type BillLine = typeof billLines.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
+export type Expense = typeof expenses.$inferSelect;
 export type Settings = typeof settings.$inferSelect;
 export type User = typeof users.$inferSelect;
