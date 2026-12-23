@@ -178,7 +178,8 @@ export function StockImport({ defaultType, products = {} }: { defaultType?: stri
                     <th className="px-2.5 py-1.5">{t("Type", "प्रकार")}</th>
                     <th className="px-2.5 py-1.5">{t("Item", "आइटम")}</th>
                     <th className="px-2.5 py-1.5 text-right">{t("Pcs", "पीस")}</th>
-                    <th className="px-2.5 py-1.5 text-right">{t("Net g", "नेट g")}</th>
+                    <th className="px-2.5 py-1.5 text-right">{t("Supplier g", "सप्लायर g")}</th>
+                    <th className="px-2.5 py-1.5 text-right">{t("Received g", "मिला g")}</th>
                     <th className="px-2.5 py-1.5 text-right">{t("Making / MRP", "मेकिंग / MRP")}</th>
                     <th className="px-2.5 py-1.5">{t("Supplier", "सप्लायर")}</th>
                     <th className="px-2.5 py-1.5">{t("Tag", "टैग")}</th>
@@ -191,6 +192,7 @@ export function StockImport({ defaultType, products = {} }: { defaultType?: stri
                       <td className="px-2.5 py-1.5">{billTypeLabel(r.type, lang)}</td>
                       <td className="px-2.5 py-1.5">{r.category}{r.name ? ` · ${r.name}` : ""}</td>
                       <td className="px-2.5 py-1.5 text-right">{r.pcs}</td>
+                      <td className="px-2.5 py-1.5 text-right text-muted">{r.supplierNetWt ? r.supplierNetWt.toFixed(3) : "—"}</td>
                       <td className="px-2.5 py-1.5 text-right">{r.grossWt === 0 ? "—" : r.grossWt.toFixed(3)}</td>
                       <td className="px-2.5 py-1.5 text-right">{r.grossWt === 0 ? `₹${(r.fixedSalePrice ?? 0) / r.pcs}` : r.labour}</td>
                       <td className="px-2.5 py-1.5">{r.supplier}</td>

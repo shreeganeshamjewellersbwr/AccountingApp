@@ -110,8 +110,8 @@ export function PurchaseRates({ missing }: { missing: number }) {
           </div>
           <div className="text-[12.5px] text-muted">
             {t(
-              "Supplier, date, bill no and purchase rate: download, fill the yellow columns in Excel, upload it back.",
-              "सप्लायर, तारीख, बिल नंबर और खरीद रेट: डाउनलोड करें, Excel में पीले कॉलम भरें, वापस अपलोड करें।",
+              "Supplier, supplier weight, date, bill no and purchase rate: download, fill the yellow columns in Excel, upload it back.",
+              "सप्लायर, सप्लायर वज़न, तारीख, बिल नंबर और खरीद रेट: डाउनलोड करें, Excel में पीले कॉलम भरें, वापस अपलोड करें।",
             )}
           </div>
         </div>

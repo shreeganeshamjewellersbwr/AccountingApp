@@ -33,6 +33,8 @@ const itemInput = (t: T) =>
   size: z.string().trim().max(40).default(""),
   grossWt: z.number({ message: t("Enter the gross weight", "ग्रॉस वज़न डालें") }).min(0).max(1_000_000),
   lessWt: z.number().min(0).max(1_000_000).default(0),
+  /** on the supplier's bill; a record only, nothing is calculated from it */
+  supplierNetWt: z.number().min(0).max(1_000_000).nullable().optional(),
   purity: z
     .number()
     .gt(0, t("Enter the purity (tunch)", "टंच डालें"))
@@ -100,6 +102,8 @@ function entryValues(v: ItemInput, isOwner: boolean, basis: ReturnType<typeof ba
     grossWt: v.grossWt,
     lessWt: v.lessWt,
     netWt: net,
+    // not sent (an old open page) = keep what the entry has
+    ...(v.supplierNetWt === undefined ? {} : { supplierNetWt: !byPiece && v.supplierNetWt ? v.supplierNetWt : null }),
     purity: v.purity,
     fineWt: fine,
     labourType: v.labourType,
@@ -292,6 +296,7 @@ export async function itemsWithoutCost(): Promise<ActionResult<RateItem[]>> {
         name: items.name,
         pcs: items.pcs,
         netWt: items.netWt,
+        supplierNetWt: items.supplierNetWt,
         supplier: items.supplier,
         purchaseDate: items.purchaseDate,
         purchaseBillNo: items.purchaseBillNo,
@@ -323,7 +328,7 @@ export async function savePurchaseRates(rows: RateRow[]): Promise<ActionResult<{
       for (const r of rows) {
         const at = t(`Row ${r.row} (${r.tag})`, `लाइन ${r.row} (${r.tag})`);
         // supplier / date / bill no: only what was filled; empty keeps what the entry has
-        const details = {
+        const details: { supplier?: string; purchaseDate?: string; purchaseBillNo?: string; supplierNetWt?: number } = {
           ...(typeof r.supplier === "string" && r.supplier.trim() ? { supplier: r.supplier.trim().slice(0, 120) } : {}),
           ...(r.purchaseDate && isYmd(r.purchaseDate) ? { purchaseDate: r.purchaseDate } : {}),
           ...(typeof r.purchaseBillNo === "string" && r.purchaseBillNo.trim() ? { purchaseBillNo: r.purchaseBillNo.trim().slice(0, 60) } : {}),
@@ -331,13 +336,15 @@ export async function savePurchaseRates(rows: RateRow[]): Promise<ActionResult<{
         const rate = money(r.purchaseRateKg);
         const lab = r.purchaseLabourG == null || r.purchaseLabourG === 0 ? 0 : money(r.purchaseLabourG);
         const perPc = money(r.pricePerPc);
-        if ([rate, lab, perPc].some((v) => Number.isNaN(v)) || typeof r.tag !== "string") throw new Error(`${at}: ${t("check the numbers", "नंबर जाँचें")}`);
+        const snet = money(r.supplierNetWt);
+        if ([rate, lab, perPc, snet].some((v) => Number.isNaN(v)) || typeof r.tag !== "string") throw new Error(`${at}: ${t("check the numbers", "नंबर जाँचें")}`);
         const [it] = await tx
           .select({ id: items.id, type: items.type, pcs: items.pcs, netWt: items.netWt, fineWt: items.fineWt })
           .from(items)
           .where(sql`upper(${items.tag}) = upper(${r.tag})`)
           .for("update");
         if (!it) throw new Error(`${at}: ${t("no stock with this tag", "इस टैग का स्टॉक नहीं मिला")}`);
+        if (snet && !isMrpItem(it)) details.supplierNetWt = snet;
         if (!rate && !perPc) {
           if (!Object.keys(details).length) continue;
           await tx.update(items).set({ ...details, updatedAt: new Date() }).where(eq(items.id, it.id));

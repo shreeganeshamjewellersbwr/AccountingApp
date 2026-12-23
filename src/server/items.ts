@@ -76,6 +76,7 @@ export type ListItem = Pick<
   | "name"
   | "pcs"
   | "netWt"
+  | "supplierNetWt"
   | "fineWt"
   | "purity"
   | "labourType"
@@ -104,6 +105,7 @@ export async function listItems(f: ItemFilter) {
       name: items.name,
       pcs: items.pcs,
       netWt: items.netWt,
+      supplierNetWt: items.supplierNetWt,
       fineWt: items.fineWt,
       purity: items.purity,
       labourType: items.labourType,

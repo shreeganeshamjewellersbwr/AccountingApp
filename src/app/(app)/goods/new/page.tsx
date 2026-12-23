@@ -35,6 +35,7 @@ export default async function NewItemPage({ searchParams }: PageProps<"/goods/ne
         size: source.size,
         grossWt: source.grossWt,
         lessWt: source.lessWt,
+        supplierNetWt: source.supplierNetWt,
         purity: source.purity,
         labourType: source.labourType,
         labour: source.labour,

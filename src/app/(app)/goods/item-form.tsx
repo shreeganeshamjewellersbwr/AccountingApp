@@ -27,6 +27,7 @@ export type ItemFormInitial = Partial<{
   size: string;
   grossWt: number;
   lessWt: number;
+  supplierNetWt: number | null;
   purity: number;
   labourType: string;
   labour: number;
@@ -85,6 +86,8 @@ export function ItemForm(p: Props) {
   const [size, setSize] = useState(i.size ?? "");
   // only the net weight is entered; old entries with a "less" weight open with gross − less
   const [netIn, setNetIn] = useState(s(i.grossWt != null ? Math.round(((i.grossWt ?? 0) - (i.lessWt ?? 0)) * 1000) / 1000 : null));
+  // the supplier's bill weight: a record only
+  const [supplierNet, setSupplierNet] = useState(s(i.supplierNetWt));
   const [purity, setPurity] = useState(String(i.purity ?? p.defaults.purity));
   // new stock takes labour per gram; an older entry keeps its own kind
   const labourType: "per_gram" | "fixed" = p.mode === "edit" && i.labourType === "fixed" ? "fixed" : "per_gram";
@@ -175,6 +178,7 @@ export function ItemForm(p: Props) {
         size,
         grossWt: 0,
         lessWt: 0,
+        supplierNetWt: null,
         purity: num(purity) > 0 ? num(purity) : 100,
         labourType: "fixed",
         labour: mrpTotal,
@@ -203,6 +207,7 @@ export function ItemForm(p: Props) {
       size,
       grossWt: num(netIn),
       lessWt: 0,
+      supplierNetWt: num(supplierNet) > 0 ? num(supplierNet) : null,
       purity: num(purity),
       labourType,
       labour: num(labour),
@@ -227,7 +232,7 @@ export function ItemForm(p: Props) {
       if (num(mrpSale) <= 0) return t("Enter the sale price (MRP).", "बिक्री कीमत (MRP) डालें।");
       return null;
     }
-    if (num(netIn) <= 0) return t("Enter the net weight.", "नेट वज़न डालें।");
+    if (num(netIn) <= 0) return t("Enter the received net weight.", "मिला हुआ नेट वज़न डालें।");
     if (num(purity) <= 0 || num(purity) > 100) return t("Enter a valid purity %.", "टंच % सही डालें।");
     return null;
   }
@@ -251,6 +256,7 @@ export function ItemForm(p: Props) {
         setPcs("1");
         setSize("");
         setNetIn("");
+        setSupplierNet("");
         setPPrice("");
         setPPriceManual(false);
         setPhotoUrl(null);
@@ -419,11 +425,14 @@ export function ItemForm(p: Props) {
             {/* weight, purity, labour */}
             <Card className="p-4 sm:p-5">
               <SectionTitle>{t("Weight & purity", "वज़न और टंच")}</SectionTitle>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <Field label={t("Supplier net weight", "सप्लायर नेट वज़न")} hint={t("From the supplier’s bill · only for your record", "सप्लायर के बिल का · सिर्फ़ रिकॉर्ड के लिए")}>
+                  <AffixInput suffix="g" inputMode="decimal" value={supplierNet} onChange={(e) => setSupplierNet(dec(e.target.value))} placeholder="0.000" />
+                </Field>
                 <Field
-                  label={t("Net weight", "नेट वज़न")}
+                  label={t("Received net weight", "मिला नेट वज़न")}
                   required
-                  hint={pieces > 1 ? t(`Total of all ${pieces} pcs`, `सभी ${pieces} पीस का कुल`) : undefined}
+                  hint={`${pieces > 1 ? t(`Total of all ${pieces} pcs · `, `सभी ${pieces} पीस का कुल · `) : ""}${t("Tag, bill and price use this", "टैग, बिल और कीमत इसी से")}`}
                 >
                   <AffixInput suffix="g" inputMode="decimal" value={netIn} onChange={(e) => setNetIn(dec(e.target.value))} placeholder="0.000" />
                 </Field>

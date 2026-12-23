@@ -23,12 +23,12 @@ export async function GET(req: Request, ctx: RouteContext<"/api/export/[kind]">)
     const rows = await db.select().from(items).orderBy(asc(items.id));
     csv = toCsv(
       [
-        "id", "tag", "segment", "type", "category", "name", "pcs", "size", "gross_wt", "less_wt", "net_wt", "purity", "fine_wt",
+        "id", "tag", "segment", "type", "category", "name", "pcs", "size", "gross_wt", "less_wt", "net_wt", "supplier_net_wt", "purity", "fine_wt",
         "labour_type", "labour", "stone_charge", "supplier", "purchase_date", "purchase_bill_no", "purchase_rate_kg",
         "purchase_labour_g", "purchase_price", "fixed_sale_price", "note", "status", "sold_wt", "sold_pcs", "bill_no", "sold_at", "photo_url", "created_at",
       ],
       rows.map((r) => [
-        r.id, r.tag, billTypeLabel(r.type, "en"), r.type, r.category, r.name, r.pcs, r.size, r.grossWt, r.lessWt, r.netWt, r.purity, r.fineWt,
+        r.id, r.tag, billTypeLabel(r.type, "en"), r.type, r.category, r.name, r.pcs, r.size, r.grossWt, r.lessWt, r.netWt, r.supplierNetWt, r.purity, r.fineWt,
         r.labourType, r.labour, r.stoneCharge, r.supplier, r.purchaseDate, r.purchaseBillNo, r.purchaseRateKg,
         r.purchaseLabourG, r.purchasePrice, r.fixedSalePrice, r.note, r.status, r.soldWt, r.soldPcs, r.billNo, r.soldAt, r.photoUrl, r.createdAt,
       ]),

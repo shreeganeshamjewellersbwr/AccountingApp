@@ -7,7 +7,7 @@ describe("stock import", () => {
     const w = sheetToRows(templateTable("jhewar"), "jhewar");
     expect(w.errors).toEqual([]);
     expect(w.rows).toHaveLength(2);
-    expect(w.rows[0]).toMatchObject({ type: "jhewar", pcs: 2, grossWt: 25.5, labour: 25, purchaseRateKg: null, supplier: "", purchaseDate: null, tagAuto: true });
+    expect(w.rows[0]).toMatchObject({ type: "jhewar", pcs: 2, grossWt: 25.5, supplierNetWt: 25.7, labour: 25, purchaseRateKg: null, supplier: "", purchaseDate: null, tagAuto: true });
     // MRP: per-piece prices become totals for the entry
     const m = sheetToRows(templateTable("mrp"), "mrp");
     expect(m.errors).toEqual([]);
@@ -18,7 +18,7 @@ describe("stock import", () => {
     expect(e.rows.map((r) => r.grossWt > 0)).toEqual([true, false]);
   });
   it("gives each segment only its own columns, without Type or purchase rates", () => {
-    expect(templateFields("925")).toEqual(["item", "pcs", "net", "purity", "labour", "tag", "note"]);
+    expect(templateFields("925")).toEqual(["item", "pcs", "snet", "net", "purity", "labour", "tag", "note"]);
     expect(templateFields("mrp")).toEqual(["item", "pcs", "sale", "tag", "note"]);
     expect(templateFields("murti")).toContain("sale");
     expect(templateFields("murti")).toContain("net");
@@ -31,7 +31,7 @@ describe("stock import", () => {
     expect(segmentFromSheet("92.5")).toBe("925");
     expect(segmentFromSheet("Stock")).toBeNull();
     const names = stock.data[0].map((c) => (c && typeof c === "object" && "value" in c ? c.value : null));
-    expect(sheetToRows([names, ["Kada", null, 10, "70"]], "jhewar").rows[0]).toMatchObject({ type: "jhewar", grossWt: 10, purity: 70 });
+    expect(sheetToRows([names, ["Kada", null, 10.2, 10, "70"]], "jhewar").rows[0]).toMatchObject({ type: "jhewar", supplierNetWt: 10.2, grossWt: 10, purity: 70 });
   });
   it("makes Item and Purity dropdowns from the segment's items and the shop's own", () => {
     const own = ["Kamarband Special", "baby kada"];
@@ -45,7 +45,7 @@ describe("stock import", () => {
     const xml = t["xl/worksheets/sheet{id}.xml"].transform('<worksheet><sheetData><row r="1"/></sheetData><pageMargins/></worksheet>', { sheet: "Zewar" });
     expect(xml).toContain(`<formula1>Lists!$A$2:$A$${items.length + 1}</formula1>`);
     expect(xml).toContain('sqref="A2:A2000"');
-    expect(xml).toContain('sqref="D2:D2000"');
+    expect(xml).toContain('sqref="E2:E2000"');
     expect(xml.indexOf("</sheetData>")).toBeLessThan(xml.indexOf("<dataValidations"));
     expect(xml.indexOf("<dataValidations")).toBeLessThan(xml.indexOf("<pageMargins"));
     // other sheets are left alone, and Lists is hidden
@@ -54,8 +54,8 @@ describe("stock import", () => {
   });
   it("reads the owner's purchase rates sheet", () => {
     const [sheet] = ratesSheets([
-      { tag: "J-0007", type: "jhewar", category: "Kada", name: "", pcs: 1, netWt: 20, supplier: "", purchaseDate: null, purchaseBillNo: "", byPiece: false },
-      { tag: "M-0008", type: "mrp", category: "Ring", name: "", pcs: 4, netWt: 0, supplier: "", purchaseDate: null, purchaseBillNo: "", byPiece: true },
+      { tag: "J-0007", type: "jhewar", category: "Kada", name: "", pcs: 1, netWt: 20, supplierNetWt: null, supplier: "", purchaseDate: null, purchaseBillNo: "", byPiece: false },
+      { tag: "M-0008", type: "mrp", category: "Ring", name: "", pcs: 4, netWt: 0, supplierNetWt: null, supplier: "", purchaseDate: null, purchaseBillNo: "", byPiece: true },
     ]);
     expect(sheet.data).toHaveLength(3);
     const head = sheet.data[0].map((c) => (c && typeof c === "object" && "value" in c ? c.value : null)) as string[];
@@ -68,14 +68,15 @@ describe("stock import", () => {
       r[at("Purchase Price (₹ per pc)")] = price;
       r[at("Supplier")] = supplier;
       r[at("Purchase Date")] = date;
+      if (tag === "S-0011") r[at("Supplier Net Weight (g)")] = 12.5;
       return r as (string | number | null)[];
     };
     const { rows, errors, empty } = sheetToRates([head, row("j-0007", 152, 10, null), row("M-0008", null, null, 450), row("S-0009", null, null, null), row("S-0010", "abc", null, null), row("S-0011", null, null, null, "Ramesh", "5/12/2026"), row("S-0012", null, null, null, null, "32/13/2026")]);
     expect(rows).toEqual([
-      { row: 2, tag: "J-0007", purchaseRateKg: 152000, purchaseLabourG: 10, pricePerPc: null, supplier: "", purchaseDate: null, purchaseBillNo: "" },
-      { row: 3, tag: "M-0008", purchaseRateKg: null, purchaseLabourG: null, pricePerPc: 450, supplier: "", purchaseDate: null, purchaseBillNo: "" },
+      { row: 2, tag: "J-0007", purchaseRateKg: 152000, purchaseLabourG: 10, pricePerPc: null, supplierNetWt: null, supplier: "", purchaseDate: null, purchaseBillNo: "" },
+      { row: 3, tag: "M-0008", purchaseRateKg: null, purchaseLabourG: null, pricePerPc: 450, supplierNetWt: null, supplier: "", purchaseDate: null, purchaseBillNo: "" },
       // only the supplier and date: saved without a rate
-      { row: 6, tag: "S-0011", purchaseRateKg: null, purchaseLabourG: null, pricePerPc: null, supplier: "Ramesh", purchaseDate: "2026-12-05", purchaseBillNo: "" },
+      { row: 6, tag: "S-0011", purchaseRateKg: null, purchaseLabourG: null, pricePerPc: null, supplierNetWt: 12.5, supplier: "Ramesh", purchaseDate: "2026-12-05", purchaseBillNo: "" },
     ]);
     expect(empty).toBe(1);
     expect(errors).toEqual(["Row 5 (S-0010): Purchase Rate is not a number", 'Row 7 (S-0012): Purchase Date "32/13/2026" — write it like 14/12/2026']);
@@ -94,12 +95,19 @@ describe("stock import", () => {
     expect(errors).toEqual([]);
     expect(rows[0]).toMatchObject({ category: "Kada, heavy", grossWt: 10, purchaseRateKg: 260000, type: "925" });
   });
+  it("never uses the supplier's weight in place of the received one", () => {
+    // an older template's "Net Weight (g)" is the received weight
+    expect(sheetToRows([["Item", "Net Weight (g)"], ["Kada", 9]], "925").rows[0]).toMatchObject({ grossWt: 9, supplierNetWt: null });
+    const r = sheetToRows([["Item", "Supplier Net Weight (g)", "Received Net Weight (g)"], ["Kada", 9.5, null], ["Kada", null, 9]], "925");
+    expect(r.errors).toEqual(["Row 2: Received Net Weight is empty"]);
+    expect(r.rows[0]).toMatchObject({ grossWt: 9, supplierNetWt: null });
+  });
   it("says which row is wrong", () => {
     const { rows, errors } = sheetToRows([["Type", "Item", "Net Weight"], ["Plastic", "Kada", 5], ["92.5", "Kada", ""], ["MRP", "Cup", ""]]);
     expect(rows).toHaveLength(0);
     expect(errors).toEqual([
       'Row 2: type "Plastic" is not one of the segments (92.5, MRP Jewellery, Gifting, Zewar, 999 Murti, Bartan, Gold Foil, Silver Coin)',
-      "Row 3: Net Weight is empty",
+      "Row 3: Received Net Weight is empty",
       "Row 4: this row is sold at MRP: it needs the MRP (₹ per pc)",
     ]);
   });

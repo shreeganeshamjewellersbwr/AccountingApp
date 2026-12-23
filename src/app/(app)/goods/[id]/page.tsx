@@ -127,7 +127,11 @@ export default async function ItemPage({ params }: PageProps<"/goods/[id]">) {
               <div>
                 <Row label={t("Gross weight", "ग्रॉस वज़न")} value={grams(item.grossWt)} />
                 <Row label={t("Less: stones/thread", "कम: नग/धागा")} value={grams(item.lessWt)} />
-                <Row label={t("Net weight", "नेट वज़न")} value={grams(item.netWt)} strong />
+                {item.supplierNetWt != null && <Row label={t("Supplier net weight", "सप्लायर नेट वज़न")} value={grams(item.supplierNetWt)} />}
+                <Row label={t("Received net weight", "मिला नेट वज़न")} value={grams(item.netWt)} strong />
+                {item.supplierNetWt != null && (
+                  <Row label={t("Difference (received − supplier)", "फ़र्क (मिला − सप्लायर)")} value={`${item.netWt > item.supplierNetWt ? "+" : ""}${grams(Math.round((item.netWt - item.supplierNetWt) * 1000) / 1000)}`} />
+                )}
                 {(item.soldWt > 0 || item.soldPcs > 0) && (
                   <>
                     <Row label={t("Sold so far", "अब तक बिका")} value={`${grams(item.soldWt)} · ${item.soldPcs} ${t("pcs", "पीस")}`} />

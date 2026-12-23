@@ -1,0 +1,1 @@
+ALTER TABLE "items" ADD COLUMN "supplier_net_wt" numeric(10, 3);

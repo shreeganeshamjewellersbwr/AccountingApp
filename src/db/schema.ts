@@ -109,7 +109,10 @@ export const items = pgTable(
     size: text("size").notNull().default(""),
     grossWt: wt("gross_wt").notNull(),
     lessWt: wt("less_wt").notNull().default(0),
+    /** received net weight (the shop's own scale): every calculation, tag and bill uses this one */
     netWt: wt("net_wt").notNull(),
+    /** net weight on the supplier's bill: only a record for the shop, never used in a calculation */
+    supplierNetWt: wt("supplier_net_wt"),
     purity: pct("purity").notNull(),
     fineWt: wt("fine_wt").notNull(),
     labourType: text("labour_type").notNull().default("per_gram"), // per_gram | fixed

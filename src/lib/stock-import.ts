@@ -12,6 +12,7 @@ export type ImportField =
   | "item"
   | "design"
   | "pcs"
+  | "snet"
   | "net"
   | "purity"
   | "labour"
@@ -31,7 +32,8 @@ export const IMPORT_COLUMNS: { field: ImportField; names: string[]; example: str
   { field: "item", names: ["Item", "Product", "Category"], example: "Ladies Kada" },
   { field: "design", names: ["Design", "Name", "Name / design"], example: "Plain" },
   { field: "pcs", names: ["Pcs", "Pieces", "Qty", "Quantity"], example: "2" },
-  { field: "net", names: ["Net Weight (g)", "Net Weight", "Net Wt", "Net", "Weight"], example: "25.500" },
+  { field: "snet", names: ["Supplier Net Weight (g)", "Supplier Net Weight", "Supplier Net Wt", "Supplier Weight", "Supplier Wt"], example: "25.700" },
+  { field: "net", names: ["Received Net Weight (g)", "Received Net Weight", "Received Net Wt", "Received Weight", "Received Wt", "Net Weight (g)", "Net Weight", "Net Wt", "Net", "Weight"], example: "25.500" },
   { field: "purity", names: ["Purity", "Tunch", "Purity %"], example: "92.5" },
   { field: "labour", names: ["Making / Labour (₹ per g)", "Labour", "Making", "Labour Per Gram", "Making Per Gram", "Sil+"], example: "25" },
   { field: "supplier", names: ["Supplier", "Party", "Bought From"], example: "Ramesh Silver" },
@@ -45,6 +47,11 @@ export const IMPORT_COLUMNS: { field: ImportField; names: string[]; example: str
   { field: "note", names: ["Note", "Remarks"], example: "" },
 ];
 
+const WEIGHT_NOTES = [
+  "Received Net Weight = what your own scale shows, in grams (total of all pieces). The tag, bill and price use this one",
+  "Supplier Net Weight = what the supplier's bill says. Only for your record; it can be left empty",
+];
+
 /** what to write in each column, in plain words (the template's "How to fill" sheet and the screen) */
 export function templateNotes(segment?: BillType): string[] {
   const seg = segment ? findSegment(segment) : undefined;
@@ -52,9 +59,9 @@ export function templateNotes(segment?: BillType): string[] {
     const m = seg.price;
     return [
       `Every row is ${seg.en}. For another segment, download its own template.`,
-      ...(m !== "mrp" ? ["Net Weight in grams (total of all pieces). Making / Labour = ₹ per gram", `Purity: ${purityOptions().map((o) => o.label).join(", ")}`] : []),
+      ...(m !== "mrp" ? [...WEIGHT_NOTES, "Making / Labour = ₹ per gram", `Purity: ${purityOptions().map((o) => o.label).join(", ")}`] : []),
       ...(m === "mrp" ? ["MRP = ₹ per piece. Pcs = how many pieces"] : []),
-      ...(m === "either" ? ["Sold by weight: fill Net Weight and Purity, leave MRP empty. Sold at MRP: fill MRP, leave the weight empty"] : []),
+      ...(m === "either" ? ["Sold by weight: fill Received Net Weight and Purity, leave MRP empty. Sold at MRP: fill MRP, leave the weight empty"] : []),
       "Supplier, purchase date, bill no and purchase rates are not needed here: the owner fills them later (Stock page → Download Excel)",
       "Tag empty = next tag number automatically",
     ];
@@ -64,11 +71,12 @@ export function templateNotes(segment?: BillType): string[] {
   const either = segs.filter((x) => x.price === "either").map((x) => x.en);
   return [
     `Type: ${segs.map((x) => x.en).join(", ")}`,
-    "Net Weight in grams (total of all pieces). Making / Labour = ₹ per gram; sale = (bhav + making) × weight",
+    ...WEIGHT_NOTES,
+    "Making / Labour = ₹ per gram; sale = (bhav + making) × received weight",
     `Purity: ${purityOptions().map((o) => o.label).join(", ")}`,
     "Purchase Rate and Purchase Labour = ₹ per gram",
     `${[...mrp, ...either.map((x) => `${x} sold at MRP`)].join(", ") || "MRP items"}: fill Pcs, Purchase Price and MRP (both ₹ per piece), leave the weight empty`,
-    ...(either.length ? [`${either.join(", ")} sold by weight: fill Net Weight and leave MRP empty`] : []),
+    ...(either.length ? [`${either.join(", ")} sold by weight: fill Received Net Weight and leave MRP empty`] : []),
     "Tag empty = next tag number automatically",
   ];
 }
@@ -169,6 +177,8 @@ export type ImportRow = {
   pcs: number;
   grossWt: number;
   lessWt: number;
+  /** on the supplier's bill; a record only */
+  supplierNetWt: number | null;
   purity: number;
   labourType: "per_gram" | "fixed";
   labour: number;
@@ -227,8 +237,9 @@ export function sheetToRows(table: Cell[][], segment?: BillType): ImportResult {
       bad("Item is empty");
       continue;
     }
-    const nums: Record<"pcs" | "net" | "purity" | "labour" | "prate" | "plabour" | "pprice" | "sale", number | null> = {
+    const nums: Record<"pcs" | "snet" | "net" | "purity" | "labour" | "prate" | "plabour" | "pprice" | "sale", number | null> = {
       pcs: numberFrom(get("pcs")),
+      snet: numberFrom(get("snet")),
       net: numberFrom(get("net")),
       purity: purityFrom(text(get("purity"))),
       labour: numberFrom(get("labour")),
@@ -281,6 +292,7 @@ export function sheetToRows(table: Cell[][], segment?: BillType): ImportResult {
       rows.push({
         ...base,
         grossWt: 0,
+        supplierNetWt: null,
         purity: nums.purity && nums.purity > 0 ? nums.purity : 100,
         labourType: "fixed",
         labour: total,
@@ -294,7 +306,7 @@ export function sheetToRows(table: Cell[][], segment?: BillType): ImportResult {
     }
 
     if (!nums.net || nums.net <= 0) {
-      bad("Net Weight is empty");
+      bad("Received Net Weight is empty");
       continue;
     }
     const purity = nums.purity ?? (type === "925" ? 92.5 : type === "murti" || type === "coin" ? 99.9 : null);
@@ -305,6 +317,7 @@ export function sheetToRows(table: Cell[][], segment?: BillType): ImportResult {
     rows.push({
       ...base,
       grossWt: nums.net,
+      supplierNetWt: nums.snet && nums.snet > 0 ? nums.snet : null,
       purity,
       labourType: "per_gram",
       labour: nums.labour ?? 0,
@@ -326,7 +339,7 @@ type TemplateCell = string | number | null;
 /** the columns of one segment's stock template; no Type column and no purchase details (the owner adds those later) */
 export function templateFields(segment: BillType): ImportField[] {
   const m = priceMode(segment);
-  const weight: ImportField[] = ["net", "purity", "labour"];
+  const weight: ImportField[] = ["snet", "net", "purity", "labour"];
   return [
     "item",
     "pcs",
@@ -360,13 +373,14 @@ function exampleRows(segment: BillType): Record<ImportField, string | number>[] 
     item: item(0, "Ladies Kada"),
     design: "Plain",
     pcs: 2,
+    snet: 25.7,
     net: 25.5,
     purity: segment === "925" ? "92.5" : (purityOptions()[0]?.label ?? "92.5"),
     labour: 25,
     sale: "",
   };
-  const atMrp = { ...base, item: item(m === "either" ? 1 : 0, "Payal"), pcs: 10, net: "", purity: "", labour: "", sale: 799, supplier: "Delhi Traders", pbill: "" };
-  return m === "mrp" ? [atMrp, { ...atMrp, item: item(1, "Ring"), pcs: 5, sale: 499 }] : m === "either" ? [byWeight, atMrp] : [byWeight, { ...byWeight, item: item(1, "Payal"), design: "", pcs: 1, net: 48.25, labour: 20 }];
+  const atMrp = { ...base, item: item(m === "either" ? 1 : 0, "Payal"), pcs: 10, snet: "", net: "", purity: "", labour: "", sale: 799, supplier: "Delhi Traders", pbill: "" };
+  return m === "mrp" ? [atMrp, { ...atMrp, item: item(1, "Ring"), pcs: 5, sale: 499 }] : m === "either" ? [byWeight, atMrp] : [byWeight, { ...byWeight, item: item(1, "Payal"), design: "", pcs: 1, snet: 48.4, net: 48.25, labour: 20 }];
 }
 
 const cellOf = (v: string | number): TemplateCell => (v === "" ? null : v);
@@ -477,6 +491,7 @@ export type RateItem = {
   name: string;
   pcs: number;
   netWt: number;
+  supplierNetWt: number | null;
   supplier: string;
   purchaseDate: string | null;
   purchaseBillNo: string;
@@ -484,14 +499,15 @@ export type RateItem = {
   byPiece: boolean;
 };
 
-type RateField = "tag" | "seg" | "item" | "design" | "pcs" | "net" | "supplier" | "pdate" | "pbill" | "prate" | "plabour" | "pprice";
+type RateField = "tag" | "seg" | "item" | "design" | "pcs" | "net" | "snet" | "supplier" | "pdate" | "pbill" | "prate" | "plabour" | "pprice";
 const RATE_COLUMNS: { field: RateField; name: string; fill?: boolean }[] = [
   { field: "tag", name: "Tag" },
   { field: "seg", name: "Segment" },
   { field: "item", name: "Item" },
   { field: "design", name: "Design" },
   { field: "pcs", name: "Pcs" },
-  { field: "net", name: "Net Weight (g)" },
+  { field: "net", name: "Received Net Weight (g)" },
+  { field: "snet", name: "Supplier Net Weight (g)", fill: true },
   { field: "supplier", name: "Supplier", fill: true },
   { field: "pdate", name: "Purchase Date", fill: true },
   { field: "pbill", name: "Purchase Bill No", fill: true },
@@ -512,6 +528,7 @@ export function ratesSheets(list: RateItem[]) {
       design: it.name || null,
       pcs: it.pcs,
       net: it.byPiece ? null : it.netWt,
+      snet: it.byPiece ? null : it.supplierNetWt,
       supplier: it.supplier || null,
       pdate: it.purchaseDate ? it.purchaseDate.split("-").reverse().join("/") : null,
       pbill: it.purchaseBillNo || null,
@@ -520,7 +537,7 @@ export function ratesSheets(list: RateItem[]) {
       pprice: null,
     };
     return RATE_COLUMNS.map((c) => {
-      const off = (it.byPiece && (c.field === "prate" || c.field === "plabour")) || (!it.byPiece && c.field === "pprice");
+      const off = (it.byPiece && (c.field === "prate" || c.field === "plabour" || c.field === "snet")) || (!it.byPiece && c.field === "pprice");
       if (off) return grey;
       const v = values[c.field];
       if (v == null) return null;
@@ -533,6 +550,7 @@ export function ratesSheets(list: RateItem[]) {
     [null],
     ["• Each row is one tag whose purchase details are not filled yet. Fill only the yellow columns."],
     ["• Supplier, Purchase Date (like 14/12/2026) and Purchase Bill No: fill what you know."],
+    ["• Supplier Net Weight: the weight on the supplier's bill, only for your record. The cost is counted on the Received Net Weight."],
     ["• Sold by weight: Purchase Rate and Purchase Labour, both ₹ per gram (like 152 and 10)."],
     ["• Sold at MRP: Purchase Price, ₹ per piece."],
     ["• Leave a row empty if you do not know it yet; it stays on the list for next time."],
@@ -551,6 +569,8 @@ export type RateRow = {
   purchaseRateKg: number | null;
   purchaseLabourG: number | null;
   pricePerPc: number | null;
+  /** on the supplier's bill; empty = keep */
+  supplierNetWt: number | null;
   /** empty = keep what the entry already has */
   supplier: string;
   purchaseDate: string | null;
@@ -564,6 +584,7 @@ const RATE_NAMES = new Map<string, RateField>([
   [key("PR"), "prate"],
   [key("Purchase Labour"), "plabour"],
   [key("Purchase Price"), "pprice"],
+  [key("Supplier Net Weight"), "snet"],
   [key("Party"), "supplier"],
   [key("Date"), "pdate"],
   [key("Bill No"), "pbill"],
@@ -594,7 +615,8 @@ export function sheetToRates(table: Cell[][]): { rows: RateRow[]; errors: string
     const rate = numberFrom(get("prate"));
     const lab = numberFrom(get("plabour"));
     const price = numberFrom(get("pprice"));
-    const wrong = ([["Purchase Rate", rate], ["Purchase Labour", lab], ["Purchase Price", price]] as const).find(([, v]) => Number.isNaN(v) || (v != null && v < 0));
+    const snet = numberFrom(get("snet"));
+    const wrong = ([["Purchase Rate", rate], ["Purchase Labour", lab], ["Purchase Price", price], ["Supplier Net Weight", snet]] as const).find(([, v]) => Number.isNaN(v) || (v != null && v < 0));
     if (wrong) {
       errors.push(`${at}: ${wrong[0]} is not a number`);
       continue;
@@ -610,7 +632,7 @@ export function sheetToRates(table: Cell[][]): { rows: RateRow[]; errors: string
     }
     const supplier = text(get("supplier"));
     const pbill = text(get("pbill"));
-    if (!(rate && rate > 0) && !(price && price > 0) && !supplier && !pdate && !pbill) {
+    if (!(rate && rate > 0) && !(price && price > 0) && !(snet && snet > 0) && !supplier && !pdate && !pbill) {
       empty++;
       continue;
     }
@@ -626,6 +648,7 @@ export function sheetToRates(table: Cell[][]): { rows: RateRow[]; errors: string
       purchaseRateKg: rate && rate > 0 ? (rate > 20_000 ? rate : r2(rate * 1000)) : null,
       purchaseLabourG: rate && rate > 0 ? (lab ?? 0) : null,
       pricePerPc: price && price > 0 ? price : null,
+      supplierNetWt: snet && snet > 0 ? snet : null,
       supplier,
       purchaseDate: pdate,
       purchaseBillNo: pbill,
