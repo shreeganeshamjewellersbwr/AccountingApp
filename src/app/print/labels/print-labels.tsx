@@ -267,6 +267,14 @@ export function PrintLabels({
                 ? `प्रिंट डायलॉग में पेपर साइज़ “A4” और मार्जिन “कोई नहीं / None” रखें, स्केल 100%।`
                 : `प्रिंट डायलॉग में पेपर साइज़ “${template === "tag2" ? "SGJ Tag 15 (91 × 15 mm)" : t.size.en}” और मार्जिन “कोई नहीं / None” रखें, स्केल 100%। छपाई ऊपर या नीचे हो तो ऊपर के ↑ ↓ बटन दबाएँ।`,
             )}
+        {helper === "checking" && (
+          <div className="mt-1 font-medium text-foreground">
+            {tr(
+              "Looking for the tag printer… If Chrome asks, press Allow.",
+              "टैग प्रिंटर ढूँढ रहे हैं… Chrome पूछे तो “Allow” दबाएँ।",
+            )}
+          </div>
+        )}
         {template === "tag2" && helper === "none" && (
           <div className="mt-1">
             {tr(

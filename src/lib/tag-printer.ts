@@ -248,10 +248,12 @@ export type HelperStatus = {
   version?: string;
 };
 
-/** is the helper running on this computer? (null = no) */
+/** is the helper running on this computer? (null = no). Waits long: the first time, Chrome asks the
+ * shop to allow the site to reach this computer and the check waits for that answer; without a
+ * helper the connection is refused at once anyway. */
 export async function helperStatus(): Promise<HelperStatus | null> {
   try {
-    const res = await call("/status", undefined, 1500);
+    const res = await call("/status", undefined, 60000);
     return res.ok ? ((await res.json()) as HelperStatus) : null;
   } catch {
     return null;
