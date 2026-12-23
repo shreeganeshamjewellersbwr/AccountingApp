@@ -5,7 +5,7 @@ import { fmtDate, fmtTime, grams, rs } from "@/lib/format";
 import { isYmd, todayIST } from "@/lib/dates";
 import { listBills } from "@/server/bills";
 import { salesSummary } from "@/server/reports";
-import { requireUser } from "@/server/auth";
+import { requireOwnerPage } from "@/server/auth";
 import { makeT } from "@/lib/i18n";
 import { billTypeLabel } from "@/lib/billing";
 import { DateRange, ReportsHeader } from "./shared";
@@ -13,7 +13,7 @@ import { DateRange, ReportsHeader } from "./shared";
 export const metadata: Metadata = { title: "Today" };
 
 export default async function TodayReport({ searchParams }: PageProps<"/reports">) {
-  const [viewer, sp] = await Promise.all([requireUser(), searchParams]);
+  const [viewer, sp] = await Promise.all([requireOwnerPage(), searchParams]);
   const t = makeT(viewer.lang);
   const today = todayIST();
   const day = isYmd(sp.from) ? sp.from : today;

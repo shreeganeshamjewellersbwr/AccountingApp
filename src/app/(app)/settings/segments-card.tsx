@@ -6,7 +6,7 @@ import { EyeOff, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { addProduct, removeProduct } from "@/app/actions/products";
 import { addPurity, deleteSegment, removePurity, saveSegment } from "@/app/actions/segments";
-import { Dialog } from "@/components/client-ui";
+import { Dialog, choiceKeys } from "@/components/client-ui";
 import { useLang, useT } from "@/components/lang";
 import { Badge, Button, Card, CardHeader, Field, Input, cn } from "@/components/ui";
 import { presetsOf } from "@/lib/products";
@@ -176,7 +176,7 @@ function SegmentDialog({ draft, segments, onClose }: { draft: Draft; segments: S
 
         <div>
           <div className="mb-1.5 text-[14px] font-medium">{t("2. How is it sold?", "2. कैसे बिकता है?")}</div>
-          <div role="radiogroup" className="grid gap-2 sm:grid-cols-2">
+          <div role="radiogroup" onKeyDown={choiceKeys} className="grid gap-2 sm:grid-cols-2">
             {PRICE_MODES.map((m) => {
               const x = modeText(m, t);
               const on = d.price === m;

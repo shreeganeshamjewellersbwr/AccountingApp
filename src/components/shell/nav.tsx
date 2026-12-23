@@ -11,8 +11,12 @@ export const NAV = [
   { href: "/billing", en: "Billing", hi: "बिल", icon: ReceiptText },
   { href: "/goods", en: "Stock", hi: "माल", icon: Gem },
   { href: "/barcode", en: "Tags", hi: "टैग", icon: ScanBarcode },
-  { href: "/reports", en: "Reports", hi: "रिपोर्ट", icon: ChartColumn },
+  { href: "/reports", en: "Reports", hi: "रिपोर्ट", icon: ChartColumn, owner: true },
 ] as const;
+
+/** staff do not see Reports */
+const forRole = <T extends { href: string }>(list: readonly T[], owner: boolean) =>
+  list.filter((n) => owner || !("owner" in n && n.owner));
 
 function useActive() {
   const pathname = usePathname();
@@ -20,22 +24,22 @@ function useActive() {
 }
 
 /** desktop: tabs in the navy top bar */
-export function TopNav() {
+export function TopNav({ owner }: { owner: boolean }) {
   const isActive = useActive();
-  return <TopNavLinks isActive={isActive} />;
+  return <TopNavLinks isActive={isActive} owner={owner} />;
 }
 
-export function TopNavFallback() {
-  return <TopNavLinks isActive={() => false} />;
+export function TopNavFallback({ owner }: { owner: boolean }) {
+  return <TopNavLinks isActive={() => false} owner={owner} />;
 }
 
 const TOP = [...NAV, { href: "/settings", en: "Settings", hi: "सेटिंग", icon: Settings }] as const;
 
-function TopNavLinks({ isActive }: { isActive: (href: string) => boolean }) {
+function TopNavLinks({ isActive, owner }: { isActive: (href: string) => boolean; owner: boolean }) {
   const lang = useLang();
   return (
     <nav className="flex items-center gap-1" aria-label={lang === "hi" ? "मुख्य मेन्यू" : "Main menu"}>
-      {TOP.map(({ href, en, hi }) => {
+      {forRole(TOP, owner).map(({ href, en, hi }) => {
         const active = isActive(href);
         return (
           <Link
@@ -57,20 +61,20 @@ function TopNavLinks({ isActive }: { isActive: (href: string) => boolean }) {
 }
 
 /** phone bottom tab bar */
-export function BottomNav() {
+export function BottomNav({ owner }: { owner: boolean }) {
   const isActive = useActive();
-  return <BottomNavLinks isActive={isActive} />;
+  return <BottomNavLinks isActive={isActive} owner={owner} />;
 }
 
-export function BottomNavFallback() {
-  return <BottomNavLinks isActive={() => false} />;
+export function BottomNavFallback({ owner }: { owner: boolean }) {
+  return <BottomNavLinks isActive={() => false} owner={owner} />;
 }
 
-function BottomNavLinks({ isActive }: { isActive: (href: string) => boolean }) {
+function BottomNavLinks({ isActive, owner }: { isActive: (href: string) => boolean; owner: boolean }) {
   const lang = useLang();
   return (
-    <nav className="pb-safe grid grid-cols-5 px-1 pt-1.5">
-      {NAV.map(({ href, en, hi, icon: Icon }) => {
+    <nav className={cn("pb-safe grid px-1 pt-1.5", owner ? "grid-cols-5" : "grid-cols-4")}>
+      {forRole(NAV, owner).map(({ href, en, hi, icon: Icon }) => {
         const label = lang === "hi" ? hi : en;
         const active = isActive(href);
         return (

@@ -63,7 +63,7 @@ export default async function NewItemPage({ searchParams }: PageProps<"/goods/ne
         subtitle={
           source
             ? t(`Filled from ${source.tag} — change the photo and weight`, `${source.tag} से भरा गया — फ़ोटो और वज़न बदलें`)
-            : t("Type → item → net weight → purchased from. Each entry gets a tag to print.", "प्रकार → आइटम → नेट वज़न → कहाँ से खरीदा। हर एंट्री को एक टैग मिलेगा।")
+            : t("Type → item → net weight → supplier. Each entry gets a tag to print.", "प्रकार → आइटम → नेट वज़न → सप्लायर। हर एंट्री को एक टैग मिलेगा।")
         }
       />
       {!source && <StockImport defaultType={typeof sp.type === "string" ? sp.type : undefined} products={extra} />}

@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Check, Plus, X } from "lucide-react";
 import { addProduct } from "@/app/actions/products";
+import { focusNextField } from "@/components/client-ui";
 import { useLang, useT } from "@/components/lang";
 import { Field, Input, cn } from "@/components/ui";
 import { billTypeLabel, type BillType } from "@/lib/billing";
@@ -29,6 +30,9 @@ export function ProductPicker({
   const t = useT();
   const lang = useLang();
   const [open, setOpen] = useState(false);
+  // row picked out with ↑ ↓ (-1: none); the last row can be "Add …"
+  const [active, setActive] = useState(-1);
+  const list = useRef<HTMLDivElement>(null);
   const [adding, startAdd] = useTransition();
   const box = useRef<HTMLDivElement>(null);
   const options = useMemo(() => productOptions(type, extra, lang), [type, extra, lang]);
@@ -37,10 +41,26 @@ export function ProductPicker({
   const shown = !q || selected ? options : options.filter((o) => o.label.toLowerCase().includes(q) || o.name.toLowerCase().includes(q));
   const exact = options.find((o) => o.name.toLowerCase() === q || o.label.toLowerCase() === q);
   const typeName = billTypeLabel(type, lang);
+  const canAdd = !!value.trim() && !exact;
+  const rows = shown.length + (canAdd ? 1 : 0);
 
-  function pick(name: string) {
+  function pick(name: string, next = false) {
     onChange(name);
     setOpen(false);
+    setActive(-1);
+    // chosen with the keyboard: go on to the next field
+    if (next && box.current) {
+      const from = box.current;
+      setTimeout(() => focusNextField(from), 0);
+    }
+  }
+
+  function move(step: number) {
+    if (!rows) return;
+    setOpen(true);
+    const n = active < 0 ? (step > 0 ? 0 : rows - 1) : (active + step + rows) % rows;
+    setActive(n);
+    list.current?.querySelectorAll("[data-row]")[n]?.scrollIntoView({ block: "nearest" });
   }
 
   function addNew() {
@@ -70,16 +90,27 @@ export function ProductPicker({
             onChange={(e) => {
               onChange(e.target.value);
               setOpen(true);
+              setActive(-1);
             }}
             onFocus={() => setOpen(true)}
             onKeyDown={(e) => {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                move(e.key === "ArrowDown" ? 1 : -1);
+              }
               if (e.key === "Enter") {
                 e.preventDefault();
-                if (exact) pick(exact.name);
-                else if (shown.length === 1) pick(shown[0].name);
+                if (open && active >= 0 && active < shown.length) pick(shown[active].name, true);
+                else if (open && active >= 0 && canAdd) addNew();
+                else if (exact) pick(exact.name, true);
+                else if (shown.length === 1) pick(shown[0].name, true);
                 else if (value.trim()) addNew();
+                else move(1);
               }
-              if (e.key === "Escape") setOpen(false);
+              if (e.key === "Escape") {
+                setOpen(false);
+                setActive(-1);
+              }
             }}
             placeholder={t(`Choose or type a ${typeName} product`, `${typeName} का प्रोडक्ट चुनें या लिखें`)}
             className="pr-10"
@@ -101,29 +132,39 @@ export function ProductPicker({
         </div>
       </Field>
       {open && (
-        <div className="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-auto rounded-2xl border border-line bg-surface p-1.5 shadow-[var(--shadow-lift)]">
-          {shown.map((o) => (
+        <div ref={list} className="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-auto rounded-2xl border border-line bg-surface p-1.5 shadow-[var(--shadow-lift)]">
+          {shown.map((o, i) => (
             <button
               key={o.name}
               type="button"
+              data-row
+              tabIndex={-1}
               onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setActive(i)}
               onClick={() => pick(o.name)}
               className={cn(
-                "flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-[15px] hover:bg-surface-2",
+                "flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-[15px]",
                 o.name === value && "bg-brand-50 text-brand",
+                i === active && "bg-surface-2 ring-1 ring-ink/25",
               )}
             >
               {o.label}
               {o.name === value && <Check className="size-4" />}
             </button>
           ))}
-          {value.trim() && !exact && (
+          {canAdd && (
             <button
               type="button"
+              data-row
+              tabIndex={-1}
               disabled={adding}
               onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setActive(shown.length)}
               onClick={addNew}
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[15px] font-medium text-brand hover:bg-brand-50"
+              className={cn(
+                "flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[15px] font-medium text-brand hover:bg-brand-50",
+                active === shown.length && "bg-brand-50 ring-1 ring-brand/30",
+              )}
             >
               <Plus className="size-4" />
               {adding ? t("Adding…", "जोड़ रहा…") : t(`Add “${value.trim()}” to ${typeName}`, `“${value.trim()}” ${typeName} में जोड़ें`)}

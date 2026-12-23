@@ -4,7 +4,7 @@ import { ChevronRight, HandCoins } from "lucide-react";
 import { Badge, Card, CardHeader, EmptyState, Row, Stat, cn } from "@/components/ui";
 import { fmtDate, rs } from "@/lib/format";
 import { todayIST } from "@/lib/dates";
-import { requireUser } from "@/server/auth";
+import { requireOwnerPage } from "@/server/auth";
 import { makeT } from "@/lib/i18n";
 import { creditLedger, customerStatement } from "@/server/reports";
 import { CsvLink, ReportsHeader } from "../shared";
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Credit" };
 
 export default async function CreditPage({ searchParams }: PageProps<"/reports/credit">) {
   const sp = await searchParams;
-  const user = await requireUser();
+  const user = await requireOwnerPage();
   const t = makeT(user.lang);
   const showAll = sp.all === "1";
   const selectedKey = typeof sp.c === "string" ? sp.c : "";

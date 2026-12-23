@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, Stat } from "@/components/ui";
 import { grams, rs } from "@/lib/format";
-import { requireUser } from "@/server/auth";
+import { requireOwnerPage } from "@/server/auth";
 import { catLabel } from "@/lib/categories";
 import { makeT } from "@/lib/i18n";
 import { stockByCategory } from "@/server/reports";
@@ -13,7 +13,7 @@ import { CsvLink, ReportsHeader } from "../shared";
 export const metadata: Metadata = { title: "Stock report" };
 
 export default async function StockReport() {
-  const user = await requireUser();
+  const user = await requireOwnerPage();
   const t = makeT(user.lang);
   const rate = await loadRate();
   const rows = await stockByCategory(rate.rateKg);

@@ -24,14 +24,32 @@ export type ItemFilter = {
   category?: string;
   /** bill type */
   type?: string;
+  /** added to stock between these days (YYYY-MM-DD, India time), both included */
+  from?: string;
+  to?: string;
+  sort?: StockSort;
   limit?: number;
 };
+
+export type StockSort = "new" | "old" | "heavy" | "tag";
+
+const ORDER: Record<StockSort, SQL[]> = {
+  new: [sql`${items.id} desc`],
+  old: [sql`${items.id} asc`],
+  heavy: [sql`greatest(${items.netWt} - ${items.soldWt}, 0) desc`, sql`${items.id} desc`],
+  tag: [sql`${items.tag} asc`],
+};
+
+/** the day an entry was added, in India time */
+const addedDay = sql`(${items.createdAt} at time zone 'Asia/Kolkata')::date`;
 
 function whereFor(f: ItemFilter): SQL | undefined {
   const conds: SQL[] = [];
   if (f.status && f.status !== "all") conds.push(eq(items.status, f.status));
   if (f.category) conds.push(sql`lower(${items.category}) = lower(${f.category})`);
   if (f.type) conds.push(eq(items.type, f.type));
+  if (f.from) conds.push(sql`${addedDay} >= ${f.from}::date`);
+  if (f.to) conds.push(sql`${addedDay} <= ${f.to}::date`);
   const q = f.q?.trim();
   if (q) {
     const like = `%${q.replace(/[%_\\]/g, (m) => "\\" + m)}%`;
@@ -103,7 +121,7 @@ export async function listItems(f: ItemFilter) {
     })
     .from(items)
     .where(whereFor(f))
-    .orderBy(desc(items.id))
+    .orderBy(...ORDER[f.sort ?? "new"])
     .limit(limit + 1);
   return { rows: rows.slice(0, limit), hasMore: rows.length > limit };
 }

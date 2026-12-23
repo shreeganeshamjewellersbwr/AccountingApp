@@ -3,9 +3,46 @@
 import Link from "next/link";
 import { useLang } from "@/components/lang";
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "./ui";
+
+/* ───────────── keyboard for a row of choices (Type, Sold by, Purity…) ───────────── */
+
+const FOCUSABLE = 'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href]';
+
+/** the next field after this element, like Tab would go */
+export function focusNextField(after: Element) {
+  const all = Array.from(document.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+    (el) => el.offsetParent !== null && el.tabIndex >= 0 && !after.contains(el),
+  );
+  const next = all.find((el) => after.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+  next?.focus();
+}
+
+/**
+ * onKeyDown for a group of choice buttons: ← → ↑ ↓ move between them, Enter chooses the one in
+ * focus and goes on to the next field (Space chooses and stays). The mouse is not needed.
+ */
+export function choiceKeys(e: KeyboardEvent<HTMLElement>) {
+  const group = e.currentTarget;
+  const buttons = Array.from(group.querySelectorAll<HTMLButtonElement>("button:not([disabled])"));
+  const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+  if (at < 0) return;
+  const step = ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 } as Record<string, number>)[e.key];
+  if (step) {
+    e.preventDefault();
+    buttons[(at + step + buttons.length) % buttons.length].focus();
+  } else if (e.key === "Home" || e.key === "End") {
+    e.preventDefault();
+    buttons[e.key === "Home" ? 0 : buttons.length - 1].focus();
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    buttons[at].click();
+    // after the page has updated (choosing can show new fields)
+    setTimeout(() => focusNextField(group), 0);
+  }
+}
 
 /* ───────────── Dialog: native <dialog>, bottom sheet on phones ───────────── */
 
@@ -139,6 +176,7 @@ export function Segmented<T extends string>({
   return (
     <div
       role="radiogroup"
+      onKeyDown={choiceKeys}
       className={cn("inline-flex rounded-xl border border-line bg-surface-2 p-0.5", className)}
     >
       {options.map((o) => (

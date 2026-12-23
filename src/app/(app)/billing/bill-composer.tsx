@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Banknote, Building2, Camera, TriangleAlert, Check, Clock, Plus, RotateCcw, ScanBarcode, Smartphone, Tag, Trash } from "lucide-react";
 import { createBill, updateBill } from "@/app/actions/bills";
 import type { CustomerHit } from "@/app/api/customers/route";
-import { Dialog } from "@/components/client-ui";
+import { Dialog, choiceKeys } from "@/components/client-ui";
 import { ScannerDialog } from "@/components/scanner-dialog";
 import { useLang, useT } from "@/components/lang";
 import { AffixInput, Button, Card, Divider, Field, Input, StepTitle, cn } from "@/components/ui";
@@ -541,7 +541,7 @@ function LineEditor({
       {/* type */}
       <div className="mb-3">
         <div className="mb-1.5 text-[14.5px] font-medium">{t("Type", "प्रकार")}</div>
-        <div role="radiogroup" aria-label={t("Type", "प्रकार")} className="flex flex-wrap gap-1.5">
+        <div role="radiogroup" onKeyDown={choiceKeys} aria-label={t("Type", "प्रकार")} className="flex flex-wrap gap-1.5">
           {billSegments().map((b) => (
             <button
               key={b.id}
@@ -570,7 +570,7 @@ function LineEditor({
       {mode === "either" && (
         <div className="mb-3">
           <div className="mb-1.5 text-[14.5px] font-medium">{t("Sold by", "कैसे बेचें")}</div>
-          <div role="radiogroup" aria-label={t("Sold by", "कैसे बेचें")} className="grid grid-cols-2 gap-2 sm:max-w-md">
+          <div role="radiogroup" onKeyDown={choiceKeys} aria-label={t("Sold by", "कैसे बेचें")} className="grid grid-cols-2 gap-2 sm:max-w-md">
             {(
               [
                 [false, t("Weight", "वज़न से"), t("(bhav + making) × g", "(भाव + मेकिंग) × g")],

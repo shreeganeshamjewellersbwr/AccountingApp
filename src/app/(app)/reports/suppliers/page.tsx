@@ -4,7 +4,7 @@ import { Lock } from "lucide-react";
 import { Card, EmptyState } from "@/components/ui";
 import { fmtDate, grams, rs } from "@/lib/format";
 import { isYmd } from "@/lib/dates";
-import { requireUser } from "@/server/auth";
+import { requireOwnerPage } from "@/server/auth";
 import { makeT } from "@/lib/i18n";
 import { supplierPurchases } from "@/server/reports";
 import { DateRange, ReportsHeader } from "../shared";
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Suppliers" };
 
 export default async function SuppliersPage({ searchParams }: PageProps<"/reports/suppliers">) {
   const sp = await searchParams;
-  const user = await requireUser();
+  const user = await requireOwnerPage();
   const t = makeT(user.lang);
   if (!user.isOwner) {
     return (

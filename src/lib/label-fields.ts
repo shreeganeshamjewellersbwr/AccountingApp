@@ -10,7 +10,7 @@ export const LABEL_FIELDS = [
   { id: "purity", en: "Purity", hi: "टंच" },
   { id: "labour", en: "Labour", hi: "मज़दूरी" },
   { id: "price", en: "Fixed price", hi: "फिक्स कीमत" },
-  { id: "supplier", en: "Purchased from", hi: "कहाँ से खरीदा", owner: true },
+  { id: "supplier", en: "Supplier", hi: "सप्लायर", owner: true },
   { id: "prate", en: "Purchase rate", hi: "खरीद भाव", owner: true },
   { id: "plabour", en: "Purchase labour", hi: "खरीद मज़दूरी", owner: true },
 ] as const;

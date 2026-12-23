@@ -154,7 +154,7 @@ export default async function ItemPage({ params }: PageProps<"/goods/[id]">) {
             <CardHeader title={t("Purchase", "खरीद")} subtitle={user.isOwner ? t("Only the owner sees this", "सिर्फ़ मालिक को दिखता है") : undefined} />
             <div className="grid gap-x-8 px-4 pt-2 pb-4 sm:grid-cols-2 sm:px-5">
               <div>
-                <Row label={t("From", "कहाँ से")} value={item.supplier || "—"} />
+                <Row label={t("Supplier", "सप्लायर")} value={item.supplier || "—"} />
                 <Row label={t("Date", "तारीख")} value={fmtDate(item.purchaseDate)} />
                 {user.isOwner && <Row label={t("Purchase bill no.", "खरीद बिल नं.")} value={item.purchaseBillNo || "—"} />}
               </div>

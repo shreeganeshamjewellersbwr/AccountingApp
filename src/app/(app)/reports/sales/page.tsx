@@ -3,7 +3,7 @@ import { Card, CardHeader, Stat } from "@/components/ui";
 import { SalesChart } from "@/components/sales-chart";
 import { fmtDate, grams, rs } from "@/lib/format";
 import { isYmd, startOfMonth, todayIST } from "@/lib/dates";
-import { requireUser } from "@/server/auth";
+import { requireOwnerPage } from "@/server/auth";
 import { makeT } from "@/lib/i18n";
 import { dailySales, salesSummary } from "@/server/reports";
 import { CsvLink, DateRange, ReportsHeader } from "../shared";
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Sales report" };
 
 export default async function SalesReport({ searchParams }: PageProps<"/reports/sales">) {
   const sp = await searchParams;
-  const user = await requireUser();
+  const user = await requireOwnerPage();
   const t = makeT(user.lang);
   const today = todayIST();
   let from = isYmd(sp.from) ? sp.from : startOfMonth(today);

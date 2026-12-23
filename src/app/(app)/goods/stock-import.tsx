@@ -1,5 +1,7 @@
 "use client";
 
+import { choiceKeys } from "@/components/client-ui";
+
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Download, FileSpreadsheet, Upload, X } from "lucide-react";
@@ -112,7 +114,7 @@ export function StockImport({ defaultType, products = {} }: { defaultType?: stri
       </div>
 
       <div className="mb-1.5 text-[13.5px] font-medium">{t("1. Which segment?", "1. कौन सा सेगमेंट?")}</div>
-      <div role="radiogroup" className="mb-3 flex flex-wrap gap-1.5">
+      <div role="radiogroup" onKeyDown={choiceKeys} className="mb-3 flex flex-wrap gap-1.5">
         {segs.map((s) => (
           <button
             key={s.id}

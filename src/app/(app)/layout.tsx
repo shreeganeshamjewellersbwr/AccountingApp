@@ -48,8 +48,8 @@ function Frame({
           {user ? <TopBrand name={shopName} address={address} /> : <Skeleton className="h-10 w-64 bg-white/10" />}
           <div className="flex flex-1 justify-center">
             {user ? (
-              <Suspense fallback={<TopNavFallback />}>
-                <TopNav />
+              <Suspense fallback={<TopNavFallback owner={user.isOwner} />}>
+                <TopNav owner={user.isOwner} />
               </Suspense>
             ) : null}
           </div>
@@ -79,8 +79,8 @@ function Frame({
       {/* phone tab bar */}
       <div className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface lg:hidden">
         {user ? (
-          <Suspense fallback={<BottomNavFallback />}>
-            <BottomNav />
+          <Suspense fallback={<BottomNavFallback owner={user.isOwner} />}>
+            <BottomNav owner={user.isOwner} />
           </Suspense>
         ) : (
           <div className="h-16" />

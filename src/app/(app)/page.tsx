@@ -8,6 +8,7 @@ import {
   PackagePlus,
   ReceiptText,
   Files,
+  Gem,
   Settings,
   Wallet,
 } from "lucide-react";
@@ -90,12 +91,20 @@ async function Home() {
       title: t("Add stock", "स्टॉक जोड़ें"),
       text: t("Record what you bought", "जो खरीदा वह लिखें"),
     },
-    {
-      href: "/reports",
-      icon: ChartColumn,
-      title: t("Reports", "रिपोर्ट"),
-      text: t("Sale and purchase, day by day", "बिक्री और खरीद, रोज़ का हिसाब"),
-    },
+    // staff do not see reports
+    user.isOwner
+      ? {
+          href: "/reports",
+          icon: ChartColumn,
+          title: t("Reports", "रिपोर्ट"),
+          text: t("Sale and purchase, day by day", "बिक्री और खरीद, रोज़ का हिसाब"),
+        }
+      : {
+          href: "/goods",
+          icon: Gem,
+          title: t("Stock", "स्टॉक"),
+          text: t("What is in the shop", "दुकान में क्या है"),
+        },
   ];
 
   return (
@@ -143,7 +152,8 @@ async function Home() {
         </div>
       </section>
 
-      {/* today so far */}
+      {/* today so far (a report: owner only) */}
+      {user.isOwner && (
       <section>
         <div className="mb-3 flex items-end justify-between gap-2">
           <h2 className="font-display text-[21px] font-semibold">{t("Today so far", "आज अब तक")}</h2>
@@ -180,6 +190,7 @@ async function Home() {
           </Link>
         </div>
       </section>
+      )}
 
       {/* recent bills */}
       <Card className="overflow-hidden">

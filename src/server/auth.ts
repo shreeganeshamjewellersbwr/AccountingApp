@@ -40,6 +40,13 @@ export async function requireUser(): Promise<CurrentUser> {
   return user;
 }
 
+/** for owner-only pages (Reports): staff are sent to the home page */
+export async function requireOwnerPage(): Promise<CurrentUser> {
+  const user = await requireUser();
+  if (!user.isOwner) redirect("/");
+  return user;
+}
+
 export async function requireOwner(): Promise<CurrentUser> {
   const user = await requireUser();
   if (!user.isOwner) throw new Error(makeT(user.lang)("Only the owner can do this.", "यह काम सिर्फ़ मालिक कर सकते हैं।"));

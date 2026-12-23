@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Card } from "@/components/ui";
 import { perGram } from "@/lib/calc";
 import { fmtDate, rs, rsPlain } from "@/lib/format";
-import { requireUser } from "@/server/auth";
+import { requireOwnerPage } from "@/server/auth";
 import { makeT } from "@/lib/i18n";
 import { loadRate } from "@/server/settings";
 import { UseRateButton } from "@/components/shell/rate-button";
@@ -12,7 +12,7 @@ import { ReportsHeader } from "../shared";
 export const metadata: Metadata = { title: "Rate history" };
 
 export default async function RatesPage() {
-  const [user, rows, rate] = await Promise.all([requireUser(), rateHistory(120), loadRate()]);
+  const [user, rows, rate] = await Promise.all([requireOwnerPage(), rateHistory(120), loadRate()]);
   const t = makeT(user.lang);
   return (
     <>

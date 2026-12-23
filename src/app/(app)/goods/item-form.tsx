@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Camera, ImagePlus, LoaderCircle, RotateCcw, Trash } from "lucide-react";
 import { toast } from "sonner";
 import { saveItem, uploadItemPhoto, type ItemInputType } from "@/app/actions/items";
-import { Chip } from "@/components/client-ui";
+import { Chip, choiceKeys } from "@/components/client-ui";
 import { ProductPicker } from "@/components/product-picker";
 import { useLang, useT } from "@/components/lang";
 import { AffixInput, Button, Card, Field, Input, Row, cn } from "@/components/ui";
@@ -320,7 +320,7 @@ export function ItemForm(p: Props) {
 
             <div className="min-w-0 flex-1">
               <SectionTitle required>{t("Type", "प्रकार")}</SectionTitle>
-              <div role="radiogroup" aria-label={t("Type", "प्रकार")} className="mb-3 flex flex-wrap gap-1.5">
+              <div role="radiogroup" onKeyDown={choiceKeys} aria-label={t("Type", "प्रकार")} className="mb-3 flex flex-wrap gap-1.5">
                 {stockSegments().map((b) => (
                   <Chip key={b.id} active={b.id === type} onClick={() => pickType(b.id)}>
                     {b[lang] || b.en}
@@ -330,7 +330,7 @@ export function ItemForm(p: Props) {
               {mode === "either" && (
                 <div className="mb-4">
                   <div className="mb-1.5 text-[14px] font-semibold text-ink">{t("How will this murti be sold?", "यह मूर्ति कैसे बिकेगी?")}</div>
-                  <div role="radiogroup" aria-label={t("Sold by", "कैसे बिकेगा")} className="grid grid-cols-2 gap-2 sm:max-w-md">
+                  <div role="radiogroup" onKeyDown={choiceKeys} aria-label={t("Sold by", "कैसे बिकेगा")} className="grid grid-cols-2 gap-2 sm:max-w-md">
                     {(
                       [
                         [false, t("By weight", "वज़न से"), t("(bhav + making) × weight", "(भाव + मेकिंग) × वज़न")],
@@ -404,7 +404,7 @@ export function ItemForm(p: Props) {
               <Field label={t("Sale price (MRP)", "बिक्री कीमत (MRP)")} required hint={t("₹ per piece", "₹ प्रति पीस")}>
                 <AffixInput prefix="₹" suffix={t("/pc", "/पीस")} inputMode="decimal" value={mrpSale} onChange={(e) => setMrpSale(dec(e.target.value))} />
               </Field>
-              <Field label={t("Bought from", "कहाँ से खरीदा")} className="col-span-2 sm:col-span-1">
+              <Field label={t("Supplier", "सप्लायर")} className="col-span-2 sm:col-span-1">
                 <Input list="supplier-list" value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder={t("Supplier", "सप्लायर")} />
                 <datalist id="supplier-list">
                   {p.suppliers.map((x) => (
@@ -436,7 +436,7 @@ export function ItemForm(p: Props) {
               </div>
               <div className="mt-4">
                 <div className="mb-1.5 text-[13px] font-medium text-ink-2">{t("Purity (tunch)", "टंच")}</div>
-                <div role="radiogroup" aria-label={t("Purity", "टंच")} className="flex flex-wrap items-center gap-1.5">
+                <div role="radiogroup" onKeyDown={choiceKeys} aria-label={t("Purity", "टंच")} className="flex flex-wrap items-center gap-1.5">
                   {purityOptions().map((o) => (
                     <Chip key={o.value} active={num(purity) === o.value} onClick={() => setPurity(String(o.value))}>
                       {o.label}
@@ -454,7 +454,7 @@ export function ItemForm(p: Props) {
               <Card className="p-4 sm:p-5">
                 <SectionTitle hint={t("Only the owner sees this", "सिर्फ़ मालिक को दिखता है")}>{t("Purchase", "खरीद")}</SectionTitle>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  <Field label={t("Bought from", "कहाँ से खरीदा")} className="col-span-2 sm:col-span-1">
+                  <Field label={t("Supplier", "सप्लायर")} className="col-span-2 sm:col-span-1">
                     <Input list="supplier-list" value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder={t("Supplier / karigar", "सप्लायर / कारीगर")} />
                     <datalist id="supplier-list">
                       {p.suppliers.map((x) => (
@@ -501,7 +501,7 @@ export function ItemForm(p: Props) {
               </Card>
             ) : (
               <Card className="p-4 sm:p-5">
-                <SectionTitle>{t("Source", "कहाँ से आया")}</SectionTitle>
+                <SectionTitle>{t("Supplier", "सप्लायर")}</SectionTitle>
                 <Field label={t("Supplier / karigar", "सप्लायर / कारीगर")}>
                   <Input list="supplier-list" value={supplier} onChange={(e) => setSupplier(e.target.value)} />
                   <datalist id="supplier-list">
