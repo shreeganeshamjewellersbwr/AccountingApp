@@ -238,7 +238,11 @@ export function Label({
               <div className="truncate text-[10pt] font-bold">MRP ₹{mrp != null ? inr(mrp) : "—"}</div>
             ) : (
               <>
-                <div className="truncate">{purityOnTag(item)}</div>
+                <div className="truncate">
+                  {purityLabel(item.purity)}
+                  {/* the secret code: 60% of the purity's size */}
+                  {item.secretCode && <span className="text-[0.6em]">{` (${item.secretCode})`}</span>}
+                </div>
                 <div className="truncate">{labour}</div>
                 <div className="truncate">
                   {tr("Net", "नेट")} {g3(item.netWt)} g
