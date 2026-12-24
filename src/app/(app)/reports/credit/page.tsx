@@ -3,7 +3,8 @@ import Link from "next/link";
 import { ChevronRight, HandCoins } from "lucide-react";
 import { Badge, Card, CardHeader, EmptyState, Row, Stat, cn } from "@/components/ui";
 import { fmtDate, rs } from "@/lib/format";
-import { todayIST } from "@/lib/dates";
+import { ReportDates } from "@/components/date-range";
+import { readRange, todayIST } from "@/lib/dates";
 import { requireOwnerPage } from "@/server/auth";
 import { makeT } from "@/lib/i18n";
 import { creditLedger, customerStatement } from "@/server/reports";
@@ -19,10 +20,15 @@ export default async function CreditPage({ searchParams }: PageProps<"/reports/c
   const showAll = sp.all === "1";
   const selectedKey = typeof sp.c === "string" ? sp.c : "";
   const today = todayIST();
+  const { from, to } = readRange(sp);
+  const dated = !!(from || to);
+  const href = (x: Record<string, string>) => `/reports/credit?${new URLSearchParams({ ...(from && { from }), ...(to && { to }), ...x })}`;
 
-  const ledger = await creditLedger();
-  const open = ledger.filter((r) => r.balance > 0);
-  const list = showAll ? ledger : open;
+  const ledger = await creditLedger(from, to);
+  // with dates: only customers who took or repaid credit on them (their balance is still the full one)
+  const inDates = dated ? ledger.filter((r) => r.given > 0 || r.repaid > 0) : ledger;
+  const open = inDates.filter((r) => r.balance > 0);
+  const list = showAll ? inDates : open;
   const total = open.reduce((s, r) => s + r.balance, 0);
   const selected = selectedKey ? ledger.find((r) => r.key === selectedKey) : undefined;
   const statement = selected ? await customerStatement(selected.key) : null;
@@ -34,22 +40,26 @@ export default async function CreditPage({ searchParams }: PageProps<"/reports/c
         subtitle={t("Customer credit = unpaid bill balances − payments", "ग्राहक का उधार = बिलों का बाकी − जमा")}
         actions={
           <>
-            {user.isOwner && <CsvLink kind="payments" label={t("Payments CSV", "जमा CSV")} />}
+            {user.isOwner && <CsvLink kind="payments" label={t("Payments CSV", "जमा CSV")} query={href({}).slice("/reports/credit".length)} />}
             <PaymentButton today={today} />
           </>
         }
       />
 
+      <ReportDates from={from} to={to} />
+
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label={t("Total credit due", "कुल उधार बाकी")} value={rs(total)} tone={total > 0 ? "warn" : undefined} />
         <Stat label={t("Customers with credit", "उधार वाले ग्राहक")} value={open.length} />
+        {dated && <Stat label={t("Credit given on these dates", "इन तारीखों का उधार")} value={rs(inDates.reduce((s, r) => s + r.given, 0))} />}
+        {dated && <Stat label={t("Repaid on these dates", "इन तारीखों में जमा")} value={rs(inDates.reduce((s, r) => s + r.repaid, 0))} />}
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between border-b border-line px-5 py-3">
             <span className="text-[14px] font-semibold">{t("Customers", "ग्राहक")}</span>
-            <Link href={showAll ? "/reports/credit" : "/reports/credit?all=1"} className="text-[12.5px] text-brand">
+            <Link href={href(showAll ? {} : { all: "1" })} className="text-[12.5px] text-brand">
               {showAll ? t("Only with balance", "सिर्फ़ बाकी वाले") : t("Show all", "सभी देखें")}
             </Link>
           </div>
@@ -62,11 +72,10 @@ export default async function CreditPage({ searchParams }: PageProps<"/reports/c
           ) : (
             <ul className="divide-y divide-line">
               {list.map((r) => {
-                const qs = new URLSearchParams({ c: r.key, ...(showAll ? { all: "1" } : {}) });
                 return (
                   <li key={r.key}>
                     <Link
-                      href={`/reports/credit?${qs}`}
+                      href={href({ c: r.key, ...(showAll ? { all: "1" } : {}) })}
                       scroll={false}
                       className={cn("flex items-center gap-3 px-5 py-3 transition-colors hover:bg-surface-2", r.key === selectedKey && "bg-brand-50/60")}
                     >
@@ -78,6 +87,11 @@ export default async function CreditPage({ searchParams }: PageProps<"/reports/c
                         <div className="num text-[12.5px] text-muted">
                           {r.mobile || t("no mobile", "बिना मोबाइल")} · {t(`${r.bills} bills`, `${r.bills} बिल`)} · {t("last", "अंतिम")} {fmtDate(r.lastDate)}
                         </div>
+                        {dated && (
+                          <div className="num text-[12.5px] text-ink-2">
+                            {t("On these dates", "इन तारीखों में")}: {t("credit", "उधार")} {rs(r.given)} · {t("repaid", "जमा")} {rs(r.repaid)}
+                          </div>
+                        )}
                       </div>
                       <span className={cn("num text-[16px] font-semibold", r.balance > 0 ? "text-warn" : "text-success")}>{rs(r.balance)}</span>
                       <ChevronRight className="size-4 text-line-strong" />

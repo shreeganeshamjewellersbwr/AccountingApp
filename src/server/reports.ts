@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { billLines, bills, items, payments, rates } from "@/db/schema";
+import { whereFor } from "./items";
 import { requireOwner, requireUser } from "./auth";
 
 const f8 = (x: ReturnType<typeof sql>) => sql<number>`coalesce(${x},0)::float8`;
@@ -122,7 +123,7 @@ export async function dailySales(from: string, to: string) {
 }
 
 /** what is left in stock, by segment + item, valued at today's rate: (bhav × net) + making, or the fixed price */
-export async function stockByCategory(rateKg: number) {
+export async function stockByCategory(rateKg: number, from = "", to = "") {
   const user = await requireUser();
   const db = await getDb();
   // share of each entry still in stock (an entry can be partly sold)
@@ -143,7 +144,7 @@ export async function stockByCategory(rateKg: number) {
       missingCost: sql<number>`count(*) filter (where ${items.purchasePrice} is null)::int`,
     })
     .from(items)
-    .where(eq(items.status, "stock"))
+    .where(whereFor({ status: "stock", from, to }))
     .groupBy(items.type, sql`lower(${items.category})`)
     .orderBy(asc(items.type), desc(sql`sum(greatest(${items.netWt} - ${items.soldWt}, 0))`));
   return user.isOwner ? rows : rows.map((r) => ({ ...r, cost: 0, missingCost: 0 }));
@@ -156,15 +157,21 @@ export type CreditRow = {
   billed: number;
   paid: number;
   balance: number;
+  /** credit taken and money repaid between the dates asked for (all, without dates) */
+  given: number;
+  repaid: number;
   lastDate: string;
   bills: number;
 };
 
 /** customer credit = Σ bills.due (not cancelled) − Σ payments, by mobile (or name) */
-export async function creditLedger(): Promise<CreditRow[]> {
+export async function creditLedger(from = "", to = ""): Promise<CreditRow[]> {
   await requireUser();
   const db = await getDb();
+  const [a, z] = [from || "0001-01-01", to || "9999-12-31"];
   const rows = await db.execute<{
+    given: number;
+    repaid: number;
     key: string;
     name: string;
     mobile: string;
@@ -174,11 +181,11 @@ export async function creditLedger(): Promise<CreditRow[]> {
     bills: number;
   }>(sql`
     with b as (
-      select customer_key as key, sum(due)::float8 as billed, max(bill_date)::text as last_date, count(*)::int as bills,
+      select customer_key as key, sum(due)::float8 as billed, sum(due) filter (where bill_date between ${a}::date and ${z}::date)::float8 as given, max(bill_date)::text as last_date, count(*)::int as bills,
              (array_agg(customer_name order by id desc))[1] as name, (array_agg(mobile order by id desc))[1] as mobile
       from ${bills} where cancelled = false and due > 0 and customer_key <> '' group by customer_key
     ), p as (
-      select customer_key as key, sum(amount)::float8 as paid, max(pay_date)::text as last_pay,
+      select customer_key as key, sum(amount)::float8 as paid, sum(amount) filter (where pay_date between ${a}::date and ${z}::date)::float8 as repaid, max(pay_date)::text as last_pay,
              (array_agg(customer_name order by id desc))[1] as name, (array_agg(mobile order by id desc))[1] as mobile
       from ${payments} group by customer_key
     )
@@ -186,6 +193,7 @@ export async function creditLedger(): Promise<CreditRow[]> {
            coalesce(nullif(b.name,''), nullif(p.name,''), '') as name,
            coalesce(nullif(b.mobile,''), nullif(p.mobile,''), '') as mobile,
            coalesce(b.billed,0) as billed, coalesce(p.paid,0) as paid,
+           coalesce(b.given,0) as given, coalesce(p.repaid,0) as repaid,
            greatest(coalesce(b.last_date,''), coalesce(p.last_pay,'')) as last_date,
            coalesce(b.bills,0) as bills
     from b full outer join p on b.key = p.key
@@ -197,6 +205,8 @@ export async function creditLedger(): Promise<CreditRow[]> {
       mobile: r.mobile,
       billed: Number(r.billed),
       paid: Number(r.paid),
+      given: Number(r.given),
+      repaid: Number(r.repaid),
       balance: Math.round(Number(r.billed) - Number(r.paid)),
       lastDate: r.last_date,
       bills: Number(r.bills),
@@ -231,8 +241,9 @@ export async function supplierPurchases(from?: string, to?: string) {
   await requireOwner();
   const db = await getDb();
   const conds = [];
-  if (from) conds.push(gte(items.purchaseDate, from));
-  if (to) conds.push(lte(items.purchaseDate, to));
+  // stock without a purchase date counts on the day it was added, like in the other reports
+  if (from) conds.push(sql`${boughtOn} >= ${from}::date`);
+  if (to) conds.push(sql`${boughtOn} <= ${to}::date`);
   return db
     .select({
       supplier: sql<string>`coalesce(nullif(${items.supplier}, ''), '—')`,
@@ -256,12 +267,13 @@ export async function supplierPurchases(from?: string, to?: string) {
     .orderBy(desc(sql`sum(${items.fineWt})`));
 }
 
-export async function rateHistory(limit = 90) {
+export async function rateHistory(limit = 90, from = "", to = "") {
   await requireUser();
   const db = await getDb();
   return db
     .select({ rateDate: rates.rateDate, rateKg: rates.rateKg, createdBy: rates.createdBy })
     .from(rates)
+    .where(and(from ? gte(rates.rateDate, from) : undefined, to ? lte(rates.rateDate, to) : undefined))
     .orderBy(desc(rates.rateDate))
     .limit(limit);
 }

@@ -2,22 +2,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, ReceiptText } from "lucide-react";
 import { SubNav } from "@/components/client-ui";
-import { Badge, ButtonLink, Card, EmptyState, Input, PageHeader, cn } from "@/components/ui";
+import { Badge, ButtonLink, Card, EmptyState, PageHeader, cn } from "@/components/ui";
 import { fmtBillDate, rs } from "@/lib/format";
-import { isYmd } from "@/lib/dates";
 import { listBills } from "@/server/bills";
 import { getT } from "@/server/i18n";
+import { supplierNames } from "@/server/items";
+import { billsHref, readBillFilters } from "./bill-filters";
+import { BillsFilterBar } from "./filter-bar";
 import { BILLING_NAV } from "../nav";
 
 export const metadata: Metadata = { title: "All bills" };
 
 export default async function BillsPage({ searchParams }: PageProps<"/billing/bills">) {
   const sp = await searchParams;
-  const q = typeof sp.q === "string" ? sp.q : "";
-  const from = isYmd(sp.from) ? sp.from : "";
-  const to = isYmd(sp.to) ? sp.to : "";
+  const f = readBillFilters(sp);
   const limit = Math.min(Number(sp.limit) || 50, 1000);
-  const [{ rows, hasMore }, t] = await Promise.all([listBills({ q, from, to, limit }), getT()]);
+  const [{ rows, hasMore }, suppliers, t] = await Promise.all([listBills({ ...f, limit }), supplierNames(), getT()]);
 
   return (
     <>
@@ -28,21 +28,18 @@ export default async function BillsPage({ searchParams }: PageProps<"/billing/bi
       />
       <SubNav items={BILLING_NAV} />
 
-      <form className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_160px_160px_auto]" action="/billing/bills">
-        <Input name="q" defaultValue={q} placeholder={t("Bill no., name or mobile", "बिल नं., नाम या मोबाइल")} type="search" className="col-span-2 sm:col-span-1" />
-        <Input name="from" type="date" defaultValue={from} aria-label={t("From", "से")} />
-        <Input name="to" type="date" defaultValue={to} aria-label={t("To", "तक")} />
-        <button type="submit" className="col-span-2 h-11 rounded-xl bg-ink px-5 text-[14.5px] font-medium text-white hover:bg-ink-2 sm:col-span-1">
-          {t("Search", "खोजें")}
-        </button>
-      </form>
+      <BillsFilterBar filters={f} suppliers={suppliers} />
 
       {rows.length === 0 ? (
         <Card>
           <EmptyState
             icon={<ReceiptText />}
-            title={q || from || to ? t("No bills found", "कोई बिल नहीं मिला") : t("No bills yet", "अभी कोई बिल नहीं बना")}
-            text={t("Bills appear here as soon as you make one.", "नया बिल बनाते ही यहाँ दिखेगा।")}
+            title={f.q || f.from || f.to || f.supplier ? t("No bills found", "कोई बिल नहीं मिला") : t("No bills yet", "अभी कोई बिल नहीं बना")}
+            text={
+              f.q || f.from || f.to || f.supplier
+                ? t("Try other dates, supplier or name.", "तारीख, सप्लायर या नाम बदलकर देखें।")
+                : t("Bills appear here as soon as you make one.", "नया बिल बनाते ही यहाँ दिखेगा।")
+            }
             action={<ButtonLink href="/billing">{t("New bill", "नया बिल")}</ButtonLink>}
           />
         </Card>
@@ -85,7 +82,7 @@ export default async function BillsPage({ searchParams }: PageProps<"/billing/bi
           {hasMore && (
             <div className="border-t border-line p-3 text-center">
               <ButtonLink
-                href={`/billing/bills?${new URLSearchParams({ ...(q && { q }), ...(from && { from }), ...(to && { to }), limit: String(limit + 50) })}`}
+                href={billsHref(f, { limit: String(limit + 50) })}
                 variant="ghost"
                 size="sm"
                 scroll={false}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fmtBillDate, fmtDate } from "./format";
-import { addDays, dmyToYmd, isYmd, maskDmy, ymdToDmy } from "./dates";
+import { addDays, dmyToYmd, isYmd, maskDmy, quickRanges, readRange, ymdToDmy } from "./dates";
 
 describe("dates", () => {
   it("accepts only real days", () => {
@@ -19,6 +19,16 @@ describe("dates", () => {
     // 20:00 UTC on the 22nd is already the 23rd in India
     expect(fmtBillDate("2026-12-23", "2026-12-22T20:00:00Z")).toMatch(/^23\/12\/2026, 1:30/);
     expect(fmtBillDate("2026-12-20", "2026-12-22T20:00:00Z")).toBe("20/12/2026");
+  });
+  it("reads a date range: real days only, the older one first, open ends allowed", () => {
+    expect(readRange({ from: "2026-12-01", to: "2026-12-24" })).toEqual({ from: "2026-12-01", to: "2026-12-24" });
+    expect(readRange({ from: "2026-12-24", to: "2026-12-01" })).toEqual({ from: "2026-12-01", to: "2026-12-24" });
+    expect(readRange({ from: "2026-02-31", to: "2026-12-01" })).toEqual({ from: "", to: "2026-12-01" });
+    expect(readRange({})).toEqual({ from: "", to: "" });
+  });
+  it("knows last month over a year end", () => {
+    expect(quickRanges("2027-01-05").lastMonth).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+    expect(quickRanges("2027-01-05").week).toEqual({ from: "2026-12-30", to: "2027-01-05" });
   });
   it("moves over month and year ends", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");

@@ -4,6 +4,7 @@ import { billLines, bills, items, payments } from "@/db/schema";
 import { toCsv } from "@/lib/csv";
 import { billTypeLabel } from "@/lib/billing";
 import { isYmd, todayIST } from "@/lib/dates";
+import { whereFor } from "@/server/items";
 import { getCurrentUser } from "@/server/auth";
 
 /** CSV export (owner only): stock, bills, lines, payments. Also the migration path for data. */
@@ -20,7 +21,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/export/[kind]">)
   let csv = "";
 
   if (kind === "stock") {
-    const rows = await db.select().from(items).orderBy(asc(items.id));
+    const rows = await db.select().from(items).where(whereFor({ from: isYmd(from) ? from : "", to: isYmd(to) ? to : "" })).orderBy(asc(items.id));
     csv = toCsv(
       [
         "id", "tag", "segment", "type", "category", "name", "pcs", "size", "gross_wt", "less_wt", "net_wt", "supplier_net_wt", "purity", "fine_wt",
@@ -57,7 +58,11 @@ export async function GET(req: Request, ctx: RouteContext<"/api/export/[kind]">)
       );
     }
   } else if (kind === "payments") {
-    const rows = await db.select().from(payments).orderBy(asc(payments.id));
+    const rows = await db
+      .select()
+      .from(payments)
+      .where(and(isYmd(from) ? gte(payments.payDate, from) : undefined, isYmd(to) ? lte(payments.payDate, to) : undefined))
+      .orderBy(asc(payments.id));
     csv = toCsv(
       ["id", "pay_date", "customer_name", "mobile", "amount", "mode", "note", "created_by", "created_at"],
       rows.map((p) => [p.id, p.payDate, p.customerName, p.mobile, p.amount, p.mode, p.note, p.createdBy, p.createdAt]),

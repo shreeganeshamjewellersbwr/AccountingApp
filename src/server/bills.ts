@@ -1,10 +1,11 @@
 import "server-only";
 import { and, asc, desc, eq, gte, ilike, lte, or, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
-import { billLines, bills } from "@/db/schema";
+import { billLines, bills, items, stockMoves } from "@/db/schema";
+import { ofSupplier } from "./items";
 import { requireUser } from "./auth";
 
-export type BillFilter = { q?: string; from?: string; to?: string; limit?: number };
+export type BillFilter = { q?: string; from?: string; to?: string; /** bills with an item of this supplier */ supplier?: string; limit?: number };
 
 export async function listBills(f: BillFilter) {
   await requireUser();
@@ -12,6 +13,11 @@ export async function listBills(f: BillFilter) {
   const conds: SQL[] = [];
   if (f.from) conds.push(gte(bills.billDate, f.from));
   if (f.to) conds.push(lte(bills.billDate, f.to));
+  if (f.supplier) {
+    // stock taken by the bill, and the scanned item (a cancelled bill has given its stock back)
+    conds.push(sql`(exists (select 1 from ${stockMoves} join ${items} on ${items.id} = ${stockMoves.itemId} where ${stockMoves.billId} = ${bills.id} and ${ofSupplier(f.supplier)})
+      or exists (select 1 from ${billLines} join ${items} on ${items.id} = ${billLines.itemId} where ${billLines.billId} = ${bills.id} and ${ofSupplier(f.supplier)}))`);
+  }
   const q = f.q?.trim();
   if (q) {
     const like = `%${q.replace(/[%_\\]/g, (m) => "\\" + m)}%`;
@@ -36,7 +42,8 @@ export async function listBills(f: BillFilter) {
       payable: bills.payable,
       due: bills.due,
       cancelled: bills.cancelled,
-      lineCount: sql<number>`(select count(*)::int from ${billLines} where ${billLines.billId} = ${bills.id})`,
+      // names written out: in a one-table select Drizzle drops the table name, and "id" would be the line's own
+      lineCount: sql<number>`(select count(*)::int from bill_lines l where l.bill_id = "bills"."id")`,
     })
     .from(bills)
     .where(conds.length ? and(...conds) : undefined)

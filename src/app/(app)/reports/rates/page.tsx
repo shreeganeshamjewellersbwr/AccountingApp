@@ -7,12 +7,15 @@ import { makeT } from "@/lib/i18n";
 import { loadRate } from "@/server/settings";
 import { UseRateButton } from "@/components/shell/rate-button";
 import { rateHistory } from "@/server/reports";
+import { ReportDates } from "@/components/date-range";
+import { readRange } from "@/lib/dates";
 import { ReportsHeader } from "../shared";
 
 export const metadata: Metadata = { title: "Rate history" };
 
-export default async function RatesPage() {
-  const [user, rows, rate] = await Promise.all([requireOwnerPage(), rateHistory(120), loadRate()]);
+export default async function RatesPage({ searchParams }: PageProps<"/reports/rates">) {
+  const { from, to } = readRange(await searchParams);
+  const [user, rows, rate] = await Promise.all([requireOwnerPage(), rateHistory(from || to ? 1000 : 120, from, to), loadRate()]);
   const t = makeT(user.lang);
   return (
     <>
@@ -28,6 +31,7 @@ export default async function RatesPage() {
           </UseRateButton>
         }
       />
+      <ReportDates from={from} to={to} />
       <Card className="overflow-hidden">
         <table className="num w-full text-[13.5px]">
           <thead>

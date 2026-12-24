@@ -1,4 +1,4 @@
-import { isYmd } from "@/lib/dates";
+import { readRange } from "@/lib/dates";
 
 /** Stock page filters, kept in the address so a filtered view can be reloaded or shared. */
 export type StockFilters = {
@@ -7,6 +7,7 @@ export type StockFilters = {
   /** item name, set by clicking a row of the "By item" table */
   category: string;
   type: string;
+  supplier: string;
   from: string;
   to: string;
   sort: "new" | "old" | "heavy" | "tag";
@@ -20,6 +21,7 @@ export function stockHref(f: StockFilters, extra: Record<string, string> = {}) {
   if (f.status !== "stock") sp.set("status", f.status);
   if (f.type) sp.set("type", f.type);
   if (f.category) sp.set("category", f.category);
+  if (f.supplier) sp.set("supplier", f.supplier);
   if (f.from) sp.set("from", f.from);
   if (f.to) sp.set("to", f.to);
   if (f.sort !== "new") sp.set("sort", f.sort);
@@ -40,8 +42,8 @@ export function readStockFilters(sp: Params): StockFilters {
     status: s("status") === "sold" || s("status") === "all" ? (s("status") as "sold" | "all") : "stock",
     category: s("category"),
     type: s("type"),
-    from: isYmd(s("from")) ? s("from") : "",
-    to: isYmd(s("to")) ? s("to") : "",
+    supplier: s("supplier"),
+    ...readRange(sp),
     sort: sort === "old" || sort === "heavy" || sort === "tag" ? sort : "new",
     view: s("view") === "items" ? "items" : "list",
   };

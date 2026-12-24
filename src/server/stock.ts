@@ -4,6 +4,7 @@ import { asc, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { items } from "@/db/schema";
 import { stockKey, type StockLevel } from "@/lib/stock";
+import { whereFor, type ItemFilter } from "./items";
 import { requireUser } from "./auth";
 
 const leftWtSql = sql<number>`coalesce(sum(greatest(${items.netWt} - ${items.soldWt}, 0)) filter (where ${items.status} = 'stock'), 0)::float8`;
@@ -26,8 +27,8 @@ export type StockRow = {
   pcsOfThat: number | null;
 };
 
-/** what is left of every item of every type (only items that were ever stocked) */
-export async function stockSummary(): Promise<StockRow[]> {
+/** what is left of every item of every type (only items that were ever stocked), or of the filtered entries, sold ones too */
+export async function stockSummary(f?: ItemFilter): Promise<StockRow[]> {
   await requireUser();
   const db = await getDb();
   const rows = await db
@@ -45,6 +46,7 @@ export async function stockSummary(): Promise<StockRow[]> {
       pcsOfThat: sql<number | null>`(array_agg(${items.pcs} order by ${items.id}) filter (where ${items.status} = 'stock'))[1]`,
     })
     .from(items)
+    .where(f && whereFor({ q: f.q, supplier: f.supplier, from: f.from, to: f.to }))
     .groupBy(items.type, sql`lower(${items.category})`)
     .orderBy(asc(items.type), sql`lower(${items.category})`);
   return rows;

@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, CardHeader, Stat, Badge, cn } from "@/components/ui";
 import { fmtDate, fmtTime, grams, rs } from "@/lib/format";
-import { isYmd, todayIST } from "@/lib/dates";
+import { ReportDates } from "@/components/date-range";
+import { readRange, todayIST } from "@/lib/dates";
 import { listBills } from "@/server/bills";
 import { salesSummary } from "@/server/reports";
 import { requireOwnerPage } from "@/server/auth";
 import { makeT } from "@/lib/i18n";
 import { billTypeLabel } from "@/lib/billing";
-import { DateRange, ReportsHeader } from "./shared";
+import { ReportsHeader } from "./shared";
 
 export const metadata: Metadata = { title: "Today" };
 
@@ -16,8 +17,13 @@ export default async function TodayReport({ searchParams }: PageProps<"/reports"
   const [viewer, sp] = await Promise.all([requireOwnerPage(), searchParams]);
   const t = makeT(viewer.lang);
   const today = todayIST();
-  const day = isYmd(sp.from) ? sp.from : today;
-  const [s, { rows }] = await Promise.all([salesSummary(day, day), listBills({ from: day, to: day, limit: 200 })]);
+  // no dates: today; only one: that day alone
+  const r = readRange(sp);
+  const from = r.from || r.to || today;
+  const to = r.to || from;
+  const oneDay = from === to;
+  const dates = oneDay ? fmtDate(from) : t(`${fmtDate(from)} to ${fmtDate(to)}`, `${fmtDate(from)} से ${fmtDate(to)} तक`);
+  const [s, { rows, hasMore }] = await Promise.all([salesSummary(from, to), listBills({ from, to, limit: 200 })]);
   const cashIn = s.bills.cash + s.payments.cash;
   const upiIn = s.bills.upi + s.payments.upi;
   const bankIn = s.bills.bank + s.payments.bank;
@@ -26,14 +32,14 @@ export default async function TodayReport({ searchParams }: PageProps<"/reports"
   return (
     <>
       <ReportsHeader
-        title={day === today ? t("Today’s summary", "आज का हिसाब") : `${t("Summary", "हिसाब")} · ${fmtDate(day)}`}
+        title={oneDay && from === today ? t("Today’s summary", "आज का हिसाब") : `${t("Summary", "हिसाब")} · ${dates}`}
         subtitle={
           viewer.isOwner
             ? t("Sales, money received, balance due and purchases", "बिक्री, मिले पैसे, बाकी और खरीद")
             : t("Sales, money received and balance due", "बिक्री, मिले पैसे और बाकी")
         }
       />
-      <DateRange path="/reports" from={day} single />
+      <ReportDates from={from} to={to} any={false} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat
@@ -87,9 +93,9 @@ export default async function TodayReport({ searchParams }: PageProps<"/reports"
       )}
 
       <Card className="mt-5 overflow-hidden">
-        <CardHeader title={t("Bills", "बिल")} subtitle={`${t(`${rows.length} bills`, `${rows.length} बिल`)} · ${fmtDate(day)}`} />
+        <CardHeader title={t("Bills", "बिल")} subtitle={`${t(`${rows.length}${hasMore ? "+" : ""} bills`, `${rows.length}${hasMore ? "+" : ""} बिल`)} · ${dates}`} />
         {rows.length === 0 ? (
-          <p className="px-5 py-8 text-center text-[13.5px] text-muted">{t("No bills on this day.", "इस दिन कोई बिल नहीं बना।")}</p>
+          <p className="px-5 py-8 text-center text-[13.5px] text-muted">{t("No bills on these dates.", "इन तारीखों में कोई बिल नहीं बना।")}</p>
         ) : (
           <ul className="mt-3 divide-y divide-line border-t border-line">
             {rows.map((b) => (
@@ -98,7 +104,7 @@ export default async function TodayReport({ searchParams }: PageProps<"/reports"
                   <span className="num w-12 text-[14px] font-semibold text-ink-2">#{b.billNo}</span>
                   <span className={cn("min-w-0 flex-1 truncate text-[14px]", b.cancelled && "line-through")}>
                     {b.customerName || b.mobile || t("Customer", "ग्राहक")}
-                    <span className="num ml-2 text-[12px] text-muted">{fmtTime(b.createdAt)}</span>
+                    <span className="num ml-2 text-[12px] text-muted">{oneDay ? fmtTime(b.createdAt) : fmtDate(b.billDate)}</span>
                   </span>
                   {b.cancelled && <Badge tone="danger">{t("Cancelled", "रद्द")}</Badge>}
                   {!b.cancelled && b.due > 0 && (
@@ -111,6 +117,11 @@ export default async function TodayReport({ searchParams }: PageProps<"/reports"
               </li>
             ))}
           </ul>
+        )}
+        {hasMore && (
+          <Link href={`/billing/bills?from=${from}&to=${to}&limit=1000`} className="block border-t border-line px-5 py-3 text-center text-[13.5px] font-medium text-brand hover:bg-surface-2">
+            {t("See all these bills", "ये सभी बिल देखें")}
+          </Link>
         )}
       </Card>
     </>

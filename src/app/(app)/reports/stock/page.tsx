@@ -8,15 +8,18 @@ import { catLabel } from "@/lib/categories";
 import { makeT } from "@/lib/i18n";
 import { stockByCategory } from "@/server/reports";
 import { loadRate } from "@/server/settings";
+import { ReportDates } from "@/components/date-range";
+import { readRange } from "@/lib/dates";
 import { CsvLink, ReportsHeader } from "../shared";
 
 export const metadata: Metadata = { title: "Stock report" };
 
-export default async function StockReport() {
+export default async function StockReport({ searchParams }: PageProps<"/reports/stock">) {
+  const { from, to } = readRange(await searchParams);
   const user = await requireOwnerPage();
   const t = makeT(user.lang);
   const rate = await loadRate();
-  const rows = await stockByCategory(rate.rateKg);
+  const rows = await stockByCategory(rate.rateKg, from, to);
   const tot = rows.reduce(
     (a, r) => ({
       count: a.count + r.count,
@@ -37,8 +40,14 @@ export default async function StockReport() {
           `What is left, by segment and item · valued at today’s rate ${rate.rateKg ? rs(rate.rateKg) + "/kg" : "—"}`,
           `जो बचा है, सेगमेंट और आइटम के हिसाब से · आज के भाव ${rate.rateKg ? rs(rate.rateKg) + "/kg" : "—"} पर कीमत`,
         )}
-        actions={user.isOwner ? <CsvLink kind="stock" label={t("Stock CSV", "स्टॉक CSV")} /> : undefined}
+        actions={user.isOwner ? <CsvLink kind="stock" label={t("Stock CSV", "स्टॉक CSV")} query={`?${new URLSearchParams({ ...(from && { from }), ...(to && { to }) })}`} /> : undefined}
       />
+      <ReportDates from={from} to={to} />
+      {(from || to) && (
+        <p className="-mt-2 mb-4 px-1 text-[13px] text-muted">
+          {t("Only stock added on these dates, and what is left of it now.", "सिर्फ़ इन तारीखों में जोड़ा गया स्टॉक, और उसमें से अभी जो बचा है।")}
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label={t("Items / pieces", "आइटम / पीस")} value={`${tot.count} / ${tot.pcs}`} />
         <Stat label={t("Net weight", "नेट वज़न")} value={grams(tot.net)} />
@@ -70,7 +79,7 @@ export default async function StockReport() {
                 <tr key={`${r.type}|${r.category}`} className="hover:bg-surface-2">
                   <td className="px-5 py-2.5 font-sans text-ink-2">{billTypeLabel(r.type, user.lang)}</td>
                   <td className="px-3 py-2.5">
-                    <Link href={`/goods?${new URLSearchParams({ type: r.type, category: r.category })}`} className="font-medium text-ink hover:text-brand">
+                    <Link href={`/goods?${new URLSearchParams({ type: r.type, category: r.category, ...(from && { from }), ...(to && { to }) })}`} className="font-medium text-ink hover:text-brand">
                       {catLabel(r.category, user.lang)}
                     </Link>
                   </td>
@@ -84,7 +93,7 @@ export default async function StockReport() {
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={8} className="px-5 py-10 text-center text-muted">
-                    {t("Stock is empty.", "स्टॉक खाली है।")}
+                    {from || to ? t("No stock found", "कोई स्टॉक नहीं मिला") : t("Stock is empty.", "स्टॉक खाली है।")}
                   </td>
                 </tr>
               )}

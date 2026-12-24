@@ -49,3 +49,23 @@ export function maskDmy(text: string): string {
   const d = padded.replace(/\D/g, "").slice(0, 8);
   return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join("/");
 }
+
+/** ?from=&to= of a page: only real days ("" = open end), and the older day always first */
+export function readRange(sp: Record<string, string | string[] | undefined>): { from: string; to: string } {
+  const from = isYmd(sp.from) ? sp.from : "";
+  const to = isYmd(sp.to) ? sp.to : "";
+  return from && to && from > to ? { from: to, to: from } : { from, to };
+}
+
+/** the usual ranges, up to today */
+export function quickRanges(today: string) {
+  const month = startOfMonth(today);
+  const lastDay = addDays(month, -1);
+  return {
+    today: { from: today, to: today },
+    yesterday: { from: addDays(today, -1), to: addDays(today, -1) },
+    week: { from: addDays(today, -6), to: today },
+    month: { from: month, to: today },
+    lastMonth: { from: startOfMonth(lastDay), to: lastDay },
+  };
+}

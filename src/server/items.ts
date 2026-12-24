@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { items, type Item } from "@/db/schema";
+import { NO_SUPPLIER, uniqueSuppliers } from "@/lib/suppliers";
 import { categoriesMatching } from "@/lib/categories";
 import { requireUser, type CurrentUser } from "./auth";
 
@@ -24,6 +25,8 @@ export type ItemFilter = {
   category?: string;
   /** bill type */
   type?: string;
+  /** supplier name in any spelling of capitals, or NO_SUPPLIER */
+  supplier?: string;
   /** added to stock between these days (YYYY-MM-DD, India time), both included */
   from?: string;
   to?: string;
@@ -40,14 +43,18 @@ const ORDER: Record<StockSort, SQL[]> = {
   tag: [sql`${items.tag} asc`],
 };
 
-/** the day an entry was added, in India time */
-const addedDay = sql`(${items.createdAt} at time zone 'Asia/Kolkata')::date`;
+/** stock entries of one supplier */
+export const ofSupplier = (name: string) => sql`lower(trim(${items.supplier})) = ${name === NO_SUPPLIER ? "" : name.trim().toLowerCase()}`;
 
-function whereFor(f: ItemFilter): SQL | undefined {
+/** the day an entry was added, in India time */
+export const addedDay = sql`(${items.createdAt} at time zone 'Asia/Kolkata')::date`;
+
+export function whereFor(f: ItemFilter): SQL | undefined {
   const conds: SQL[] = [];
   if (f.status && f.status !== "all") conds.push(eq(items.status, f.status));
   if (f.category) conds.push(sql`lower(${items.category}) = lower(${f.category})`);
   if (f.type) conds.push(eq(items.type, f.type));
+  if (f.supplier) conds.push(ofSupplier(f.supplier));
   if (f.from) conds.push(sql`${addedDay} >= ${f.from}::date`);
   if (f.to) conds.push(sql`${addedDay} <= ${f.to}::date`);
   const q = f.q?.trim();
@@ -155,7 +162,7 @@ export async function supplierNames(): Promise<string[]> {
     .where(ne(items.supplier, ""))
     .orderBy(asc(items.supplier))
     .limit(300);
-  return rows.map((r) => r.s);
+  return uniqueSuppliers(rows.map((r) => r.s));
 }
 
 export async function recentCategories(): Promise<string[]> {

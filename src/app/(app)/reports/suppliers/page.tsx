@@ -3,11 +3,13 @@ import Link from "next/link";
 import { Lock } from "lucide-react";
 import { Card, EmptyState, cn } from "@/components/ui";
 import { fmtDate, grams, rs } from "@/lib/format";
-import { isYmd } from "@/lib/dates";
+import { ReportDates } from "@/components/date-range";
+import { NO_SUPPLIER } from "@/lib/suppliers";
+import { readRange, todayIST } from "@/lib/dates";
 import { requireOwnerPage } from "@/server/auth";
 import { makeT } from "@/lib/i18n";
 import { supplierPurchases } from "@/server/reports";
-import { DateRange, ReportsHeader } from "../shared";
+import { ReportsHeader } from "../shared";
 
 export const metadata: Metadata = { title: "Suppliers" };
 
@@ -29,8 +31,7 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/report
       </>
     );
   }
-  const from = isYmd(sp.from) ? sp.from : "";
-  const to = isYmd(sp.to) ? sp.to : "";
+  const { from, to } = readRange(sp);
   const rows = await supplierPurchases(from || undefined, to || undefined);
 
   return (
@@ -39,11 +40,11 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/report
         title={t("Purchases by supplier", "सप्लायर के हिसाब से खरीद")}
         subtitle={
           from || to
-            ? `${t("Purchase date", "खरीद तारीख")} ${fmtDate(from)} – ${fmtDate(to)}`
+            ? `${t("Purchase date", "खरीद तारीख")} ${from ? fmtDate(from) : "…"} – ${fmtDate(to || todayIST())}`
             : t("All items (sold and in stock)", "सभी आइटम (बिके और स्टॉक वाले)")
         }
       />
-      <DateRange path="/reports/suppliers" from={from} to={to} />
+      <ReportDates from={from} to={to} />
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="num w-full min-w-[860px] text-[13.5px]">
@@ -65,9 +66,11 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/report
                 <tr key={r.supplier} className="hover:bg-surface-2">
                   <td className="px-5 py-2.5">
                     {r.supplier === "—" ? (
-                      <span className="text-muted">{t("No name entered", "नाम नहीं लिखा")}</span>
+                      <Link href={`/goods?status=all&supplier=${NO_SUPPLIER}`} className="text-muted hover:text-brand">
+                        {t("No name entered", "नाम नहीं लिखा")}
+                      </Link>
                     ) : (
-                      <Link href={`/goods?status=all&q=${encodeURIComponent(r.supplier)}`} className="font-medium hover:text-brand">
+                      <Link href={`/goods?status=all&supplier=${encodeURIComponent(r.supplier)}`} className="font-medium hover:text-brand">
                         {r.supplier}
                       </Link>
                     )}

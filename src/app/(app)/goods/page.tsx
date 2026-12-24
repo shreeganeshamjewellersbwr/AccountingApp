@@ -10,7 +10,7 @@ import { leftPcs, leftWt } from "@/lib/stock";
 import { makeT } from "@/lib/i18n";
 import { fmtDate, grams, rs } from "@/lib/format";
 import { requireUser } from "@/server/auth";
-import { countWithoutCost, listItems } from "@/server/items";
+import { countWithoutCost, listItems, supplierNames } from "@/server/items";
 import { stockSummary } from "@/server/stock";
 import { basisOf, loadRate } from "@/server/settings";
 import { GoodsFilterBar } from "./filter-bar";
@@ -34,15 +34,16 @@ export default async function GoodsPage({ searchParams }: PageProps<"/goods">) {
 
   const rate = await loadRate();
   const basis = basisOf();
-  const filter = { q: f.q, status: f.status, category: f.category, type, from: f.from, to: f.to, sort: f.sort, limit } as const;
-  const [{ rows, hasMore }, summary, withoutCost] = await Promise.all([
+  const filter = { q: f.q, status: f.status, category: f.category, type, supplier: f.supplier, from: f.from, to: f.to, sort: f.sort, limit } as const;
+  const [{ rows, hasMore }, summary, withoutCost, suppliers] = await Promise.all([
     listItems(filter),
-    f.view === "items" ? stockSummary() : Promise.resolve([]),
+    f.view === "items" ? stockSummary(filter) : Promise.resolve([]),
     countWithoutCost(),
+    supplierNames(),
   ]);
   const summaryRows = summary.filter((r) => !type || r.type === type);
   const lang = user.lang;
-  const filtered = !!(f.q || type || f.category || f.from || f.to);
+  const filtered = !!(f.q || type || f.category || f.supplier || f.from || f.to);
 
   return (
     <>
@@ -59,7 +60,7 @@ export default async function GoodsPage({ searchParams }: PageProps<"/goods">) {
 
       {withoutCost > 0 && <PurchaseRates missing={withoutCost} />}
 
-      <GoodsFilterBar filters={{ ...f, type }} />
+      <GoodsFilterBar filters={{ ...f, type }} suppliers={suppliers} />
 
       {f.category && (
         <div className="-mt-1 mb-3 flex items-center gap-2 text-[13.5px] text-ink-2">
@@ -78,7 +79,7 @@ export default async function GoodsPage({ searchParams }: PageProps<"/goods">) {
             <span className="text-[12.5px] text-muted">{t("Tap an item to see its entries", "एंट्री देखने के लिए आइटम दबाएँ")}</span>
           </div>
           {summaryRows.length === 0 ? (
-            <p className="px-5 py-10 text-center text-[14.5px] text-muted">{t("No stock yet.", "अभी कोई स्टॉक नहीं।")}</p>
+            <p className="px-5 py-10 text-center text-[14.5px] text-muted">{filtered ? t("No stock found", "कोई स्टॉक नहीं मिला") : t("No stock yet.", "अभी कोई स्टॉक नहीं।")}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="num w-full min-w-[560px] text-[14px]">

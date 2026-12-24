@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { Card, CardHeader, Stat } from "@/components/ui";
 import { SalesChart } from "@/components/sales-chart";
 import { fmtDate, grams, rs } from "@/lib/format";
-import { isYmd, startOfMonth, todayIST } from "@/lib/dates";
+import { ReportDates } from "@/components/date-range";
+import { FIRST_BILL_DATE, addDays, readRange, startOfMonth, todayIST } from "@/lib/dates";
 import { requireOwnerPage } from "@/server/auth";
 import { makeT } from "@/lib/i18n";
 import { dailySales, salesSummary } from "@/server/reports";
-import { CsvLink, DateRange, ReportsHeader } from "../shared";
+import { CsvLink, ReportsHeader } from "../shared";
 
 export const metadata: Metadata = { title: "Sales report" };
 
@@ -15,9 +16,12 @@ export default async function SalesReport({ searchParams }: PageProps<"/reports/
   const user = await requireOwnerPage();
   const t = makeT(user.lang);
   const today = todayIST();
-  let from = isYmd(sp.from) ? sp.from : startOfMonth(today);
-  let to = isYmd(sp.to) ? sp.to : today;
-  if (from > to) [from, to] = [to, from];
+  // no dates: this month; an empty "to" is today, an empty "from" the first bill date there can be
+  const r = readRange(sp);
+  const to = r.to && r.to < today ? r.to : today;
+  const from = r.from ? (r.from < to ? r.from : to) : r.to ? FIRST_BILL_DATE : startOfMonth(today);
+  // a bar per day: a long range shows its last year in the chart (the table has every day)
+  const chartFrom = addDays(to, -365) > from ? addDays(to, -365) : from;
   const [s, days] = await Promise.all([salesSummary(from, to), dailySales(from, to)]);
   const qs = `?from=${from}&to=${to}`;
 
@@ -35,7 +39,7 @@ export default async function SalesReport({ searchParams }: PageProps<"/reports/
           ) : undefined
         }
       />
-      <DateRange path="/reports/sales" from={from} to={to} />
+      <ReportDates from={from} to={to} any={false} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat
@@ -71,10 +75,11 @@ export default async function SalesReport({ searchParams }: PageProps<"/reports/
           <h3 className="text-[15px] font-semibold">{t("Daily sales (payable)", "रोज़ की बिक्री (देय राशि)")}</h3>
           <p className="text-[12.5px] text-muted">
             {t("Cancelled bills excluded · tap a bar to open that day", "रद्द बिल शामिल नहीं · बार पर टैप करके दिन का हिसाब देखें")}
+            {chartFrom !== from && t(" · last 365 days shown here", " · यहाँ पिछले 365 दिन दिख रहे हैं")}
           </p>
         </div>
         {days.length ? (
-          <SalesChart days={days.map((d) => ({ date: d.date, payable: d.payable, count: d.count, profit: null }))} from={from} to={to} />
+          <SalesChart days={days.map((d) => ({ date: d.date, payable: d.payable, count: d.count, profit: null }))} from={chartFrom} to={to} />
         ) : (
           <p className="py-10 text-center text-[13.5px] text-muted">{t("No sales in this period.", "इस अवधि में कोई बिक्री नहीं।")}</p>
         )}
