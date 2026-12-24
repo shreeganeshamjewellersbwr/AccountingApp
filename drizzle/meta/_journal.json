@@ -92,6 +92,13 @@
       "when": 1798093124308,
       "tag": "0012_secret_code",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798094088730,
+      "tag": "0013_clear_stock_and_bills",
+      "breakpoints": true
     }
   ]
 }
