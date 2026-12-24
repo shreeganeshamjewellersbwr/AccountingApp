@@ -99,6 +99,13 @@
       "when": 1798094088730,
       "tag": "0013_clear_stock_and_bills",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798094250404,
+      "tag": "0014_clear_credit_payments",
+      "breakpoints": true
     }
   ]
 }
