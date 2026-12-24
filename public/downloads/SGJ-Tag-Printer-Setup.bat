@@ -235,7 +235,7 @@ Write-Host "  Ready: tags go to '$($status.printer)' (printer is $($status.print
 Write-Host '  It starts by itself with Windows.'
 
 # Nothing is sent to the printer here: measuring the roll (GAPDETECT) feeds tags until the sensor sees
-# a gap, and with a badly set sensor it empties the roll. It is done from the app, with a warning.
+# a gap, and with a badly set sensor it empties the roll. The app sends the tag size with every print.
 Write-Host ''
 Write-Host '  Nothing was printed. Print ONE tag from the app first and check it.'
 Write-Host ''

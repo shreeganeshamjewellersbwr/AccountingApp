@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   ArrowUp,
   CheckCheck,
-  Crosshair,
   Printer,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -24,7 +23,6 @@ import { useLang, useT } from "@/components/lang";
 import { Button } from "@/components/ui";
 import type { Lang } from "@/lib/i18n";
 import {
-  CALIBRATE_JOB,
   helperStatus,
   printerBits,
   rasterLabel,
@@ -157,35 +155,6 @@ export function PrintLabels({
     }
   }
 
-  async function calibrate() {
-    // the printer feeds until its sensor sees a gap; if it cannot, only the power switch stops it
-    const go = window.confirm(
-      tr(
-        "The printer will feed a few blank tags to measure them. Stay near it: if more than 5 come out, switch the printer OFF at once. Start?",
-        "प्रिंटर नापने के लिए कुछ खाली टैग निकालेगा। पास खड़े रहें: 5 से ज़्यादा निकलें तो तुरंत प्रिंटर बंद कर दें। शुरू करें?",
-      ),
-    );
-    if (!go) return;
-    setSending(true);
-    try {
-      await sendToPrinter(CALIBRATE_JOB());
-      toast.success(
-        tr(
-          "The printer is measuring the tags — tear off the blank ones it feeds.",
-          "प्रिंटर टैग नाप रहा है — जो खाली टैग निकलें उन्हें फाड़ दें।",
-        ),
-      );
-    } catch (e) {
-      toast.error(
-        e instanceof Error
-          ? e.message
-          : tr("Could not reach the printer.", "प्रिंटर तक नहीं पहुँचे।"),
-      );
-    } finally {
-      setSending(false);
-    }
-  }
-
   function mark() {
     start(async () => {
       const res = await markLabelsPrinted(items.map((i) => i.id));
@@ -255,19 +224,6 @@ export function PrintLabels({
               {tr("Print window", "प्रिंट विंडो")}
             </Button>
           )}
-          {direct && (
-            <Button
-              variant="outline"
-              onClick={calibrate}
-              disabled={sending}
-              title={tr(
-                "After a new roll, or if tags slip",
-                "नया रोल लगाने पर, या टैग खिसकें तो",
-              )}
-            >
-              <Crosshair /> {tr("Calibrate", "कैलिब्रेट")}
-            </Button>
-          )}
           {tagPrinter ? (
             <Button
               onClick={printDirect}
@@ -289,8 +245,8 @@ export function PrintLabels({
       <div className="no-print mx-auto max-w-3xl px-4 pt-3 text-center text-[12.5px] text-muted">
         {direct
           ? tr(
-              "Tags go straight to the label printer. Tags slipping across two? Press Calibrate once. Print a little high or low? Use ↑ ↓.",
-              "टैग सीधे लेबल प्रिंटर पर छपते हैं। टैग दो पर खिसकें तो एक बार “कैलिब्रेट” दबाएँ। छपाई थोड़ी ऊपर या नीचे हो तो ↑ ↓ दबाएँ।",
+              "Tags go straight to the label printer. Print a little high or low? Use ↑ ↓.",
+              "टैग सीधे लेबल प्रिंटर पर छपते हैं। छपाई थोड़ी ऊपर या नीचे हो तो ↑ ↓ दबाएँ।",
             )
           : tr(
               template === "a4"

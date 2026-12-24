@@ -98,9 +98,6 @@ export function tsplJob(
   return out;
 }
 
-/** the printer measures the tag length and the gap again (after a new roll) */
-export const CALIBRATE_JOB = () => enc("GAPDETECT\r\n");
-
 /** 4 × 4 blocks averaged → one printer dot; black where the average is under 150 */
 export function shrinkToDots(
   rgba: Uint8ClampedArray,
