@@ -158,6 +158,14 @@ export function PrintLabels({
   }
 
   async function calibrate() {
+    // the printer feeds until its sensor sees a gap; if it cannot, only the power switch stops it
+    const go = window.confirm(
+      tr(
+        "The printer will feed a few blank tags to measure them. Stay near it: if more than 5 come out, switch the printer OFF at once. Start?",
+        "प्रिंटर नापने के लिए कुछ खाली टैग निकालेगा। पास खड़े रहें: 5 से ज़्यादा निकलें तो तुरंत प्रिंटर बंद कर दें। शुरू करें?",
+      ),
+    );
+    if (!go) return;
     setSending(true);
     try {
       await sendToPrinter(CALIBRATE_JOB());

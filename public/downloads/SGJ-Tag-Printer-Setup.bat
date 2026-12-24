@@ -234,14 +234,9 @@ Write-Host ''
 Write-Host "  Ready: tags go to '$($status.printer)' (printer is $($status.printerStatus))." -ForegroundColor Green
 Write-Host '  It starts by itself with Windows.'
 
-# 3. let the printer measure the tags (needed once, and after a new roll)
+# Nothing is sent to the printer here: measuring the roll (GAPDETECT) feeds tags until the sensor sees
+# a gap, and with a badly set sensor it empties the roll. It is done from the app, with a warning.
 Write-Host ''
-$ans = Read-Host '  Measure the tag roll now? The printer feeds a few blank tags. (Y/N)'
-if ($ans -match '^[yY]') {
-  try {
-    $r = Invoke-RestMethod -Uri 'http://127.0.0.1:17777/print' -Method Post -Headers @{ Origin = $app } -ContentType 'application/octet-stream' -Body ([Text.Encoding]::ASCII.GetBytes("GAPDETECT`r`n"))
-    Write-Host '  Done: tear off the blank tags it fed.' -ForegroundColor Green
-  } catch { Write-Host "  Could not reach the printer: $_" -ForegroundColor Red }
-}
+Write-Host '  Nothing was printed. Print ONE tag from the app first and check it.'
 Write-Host ''
 Write-Host '  In the app: Labels -> folding tag -> Print. The first time, Chrome asks: press Allow.'
