@@ -7,7 +7,8 @@
  * shrunk evenly to the printer's 8 dots per mm, black where the average is under 150; the front
  * block (barcode, tag no, logo, supplier · MR) moved 5 mm in from the tag's edge, everything 7 dots
  * down from the top; turned 180° and laid at the far end of the 102 mm tag. Darkness 8, speed 3.
- * The page size is not sent: the printer keeps the tag length and gap it measured (GAPDETECT).
+ * The tag size goes with every job: any print through the Windows driver leaves its own page (4 × 6 in)
+ * in the printer, and tags printed after that skipped two blank ones each time.
  */
 
 export const TAG_HELPER = "http://127.0.0.1:17777";
@@ -23,6 +24,9 @@ const FRONT_SHIFT = 40;
 const DOWN = 7;
 /** the front block ends before this column, the back text starts after it */
 const FRONT_LIMIT = 300;
+
+/** 812 dots across (the driver's own width, so the print keeps its place), one 15 mm tag, 3 mm gap */
+const TAG_SIZE = "SIZE 101.5 mm,15 mm\r\nGAP 3 mm,0 mm\r\n";
 
 export const PRINT_SETTINGS = { density: 8, speed: 3 };
 
@@ -73,7 +77,7 @@ export function tsplJob(
 ): Uint8Array {
   const parts: Uint8Array[] = [
     enc(
-      `SPEED ${settings.speed}\r\nDENSITY ${settings.density}\r\nSET RIBBON ON\r\nDIRECTION 0,0\r\nREFERENCE 0,0\r\nOFFSET 0 mm\r\nSET TEAR ON\r\n`,
+      `${TAG_SIZE}SPEED ${settings.speed}\r\nDENSITY ${settings.density}\r\nSET RIBBON ON\r\nDIRECTION 0,0\r\nREFERENCE 0,0\r\nOFFSET 0 mm\r\nSET TEAR ON\r\n`,
     ),
   ];
   for (const bits of tags) {

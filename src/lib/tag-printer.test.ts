@@ -38,9 +38,10 @@ describe("tag printer (the approved print)", () => {
     const bits = printerBits(blank());
     const job = tsplJob([bits, bits]);
     const text = new TextDecoder("latin1").decode(job);
-    expect(text.startsWith("SPEED 3\r\nDENSITY 8\r\n")).toBe(true);
-    expect(text).not.toContain("SIZE");
-    expect(text).not.toContain("GAP");
+    // the size goes with every job: the Windows driver may have left 4 × 6 in in the printer (2 blank tags after each)
+    expect(text.startsWith("SIZE 101.5 mm,15 mm\r\nGAP 3 mm,0 mm\r\nSPEED 3\r\nDENSITY 8\r\n")).toBe(true);
+    // measuring feeds the roll: never in a print job
+    expect(text).not.toContain("GAPDETECT");
     expect(text.match(/BITMAP 0,0,102,120,0,/g)).toHaveLength(2);
     expect(text.match(/PRINT 1,1/g)).toHaveLength(2);
     expect(job.length).toBe(text.indexOf("CLS") + 2 * ("CLS\r\nBITMAP 0,0,102,120,0,".length + 102 * 120 + "\r\nPRINT 1,1\r\n".length));
