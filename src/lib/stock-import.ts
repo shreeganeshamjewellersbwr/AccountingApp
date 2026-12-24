@@ -15,6 +15,7 @@ export type ImportField =
   | "snet"
   | "net"
   | "purity"
+  | "secret"
   | "labour"
   | "supplier"
   | "pdate"
@@ -35,6 +36,7 @@ export const IMPORT_COLUMNS: { field: ImportField; names: string[]; example: str
   { field: "snet", names: ["Purchaser Net Weight (g)", "Purchaser Net Weight", "Purchaser Net Wt", "Purchaser Weight", "Supplier Net Weight (g)", "Supplier Net Weight", "Supplier Net Wt", "Supplier Weight", "Supplier Wt"], example: "25.700" },
   { field: "net", names: ["S Net Weight (g)", "S Net Weight", "S Net Wt", "S Net", "Stock Net Weight", "Received Net Weight (g)", "Received Net Weight", "Received Net Wt", "Received Weight", "Received Wt", "Net Weight (g)", "Net Weight", "Net Wt", "Net", "Weight"], example: "25.500" },
   { field: "purity", names: ["Purity", "Tunch", "Purity %"], example: "92.5" },
+  { field: "secret", names: ["Secret Code", "Code"], example: "K5" },
   { field: "labour", names: ["Selling Labour Rate (₹ per g)", "Selling Labour Rate", "Selling Labour", "Making / Labour (₹ per g)", "Labour", "Making", "Labour Per Gram", "Making Per Gram", "Sil+"], example: "25" },
   { field: "supplier", names: ["Supplier", "Party", "Bought From"], example: "Ramesh Silver" },
   { field: "pdate", names: ["Purchase Date", "Date"], example: "14/12/2026" },
@@ -49,6 +51,7 @@ export const IMPORT_COLUMNS: { field: ImportField; names: string[]; example: str
 
 const WEIGHT_NOTES = [
   "S Net Weight = the stock's weight on your own scale, in grams (total of all pieces). The tag, bill and price use this one",
+  "Secret Code = your own code, at most 8 letters or numbers. The tag prints it in brackets after the purity, like 60-70 (K5)",
   "Selling Labour Rate = ₹ per gram you sell at (Sil+ on the tag); sale = (bhav + selling labour) × S Net Weight",
 ];
 const OWNER_NOTES = [
@@ -185,6 +188,7 @@ export type ImportRow = {
   /** purchaser net weight: a record for the owner's report */
   supplierNetWt: number | null;
   purity: number;
+  secretCode: string;
   labourType: "per_gram" | "fixed";
   labour: number;
   stoneCharge: number;
@@ -299,6 +303,7 @@ export function sheetToRows(table: Cell[][], segment?: BillType): ImportResult {
         grossWt: 0,
         supplierNetWt: null,
         purity: nums.purity && nums.purity > 0 ? nums.purity : 100,
+        secretCode: "",
         labourType: "fixed",
         labour: total,
         purchaseRateKg: null,
@@ -319,8 +324,14 @@ export function sheetToRows(table: Cell[][], segment?: BillType): ImportResult {
       bad("Purity is empty or over 100");
       continue;
     }
+    const secretCode = text(get("secret"));
+    if (secretCode.length > 8) {
+      bad("Secret Code can be 8 letters at most");
+      continue;
+    }
     rows.push({
       ...base,
+      secretCode,
       grossWt: nums.net,
       supplierNetWt: nums.snet && nums.snet > 0 ? nums.snet : null,
       purity,
@@ -344,7 +355,7 @@ type TemplateCell = string | number | null;
 /** the columns of one segment's stock template; no Type column. Only the owner's has the purchaser weight and purchase rates */
 export function templateFields(segment: BillType, owner = false): ImportField[] {
   const m = priceMode(segment);
-  const weight: ImportField[] = owner ? ["snet", "net", "purity", "prate", "plabour", "labour"] : ["net", "purity", "labour"];
+  const weight: ImportField[] = owner ? ["snet", "net", "purity", "secret", "prate", "plabour", "labour"] : ["net", "purity", "secret", "labour"];
   return [
     "item",
     "pcs",
@@ -381,12 +392,13 @@ function exampleRows(segment: BillType): Record<ImportField, string | number>[] 
     snet: 25.7,
     net: 25.5,
     purity: segment === "925" ? "92.5" : (purityOptions()[0]?.label ?? "92.5"),
+    secret: "K5",
     prate: 152,
     plabour: 10,
     labour: 25,
     sale: "",
   };
-  const atMrp = { ...base, item: item(m === "either" ? 1 : 0, "Payal"), pcs: 10, snet: "", net: "", purity: "", prate: "", plabour: "", labour: "", sale: 799, supplier: "Delhi Traders", pbill: "" };
+  const atMrp = { ...base, item: item(m === "either" ? 1 : 0, "Payal"), pcs: 10, snet: "", net: "", purity: "", secret: "", prate: "", plabour: "", labour: "", sale: 799, supplier: "Delhi Traders", pbill: "" };
   return m === "mrp" ? [atMrp, { ...atMrp, item: item(1, "Ring"), pcs: 5, sale: 499 }] : m === "either" ? [byWeight, atMrp] : [byWeight, { ...byWeight, item: item(1, "Payal"), design: "", pcs: 1, snet: 48.4, net: 48.25, labour: 20 }];
 }
 

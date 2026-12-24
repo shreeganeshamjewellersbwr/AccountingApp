@@ -1,0 +1,1 @@
+ALTER TABLE "items" ADD COLUMN "secret_code" text DEFAULT '' NOT NULL;

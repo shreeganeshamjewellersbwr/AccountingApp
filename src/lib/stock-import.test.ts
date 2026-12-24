@@ -7,7 +7,7 @@ describe("stock import", () => {
     const w = sheetToRows(templateTable("jhewar"), "jhewar");
     expect(w.errors).toEqual([]);
     expect(w.rows).toHaveLength(2);
-    expect(w.rows[0]).toMatchObject({ type: "jhewar", pcs: 2, grossWt: 25.5, supplierNetWt: null, labour: 25, purchaseRateKg: null, supplier: "", purchaseDate: null, tagAuto: true });
+    expect(w.rows[0]).toMatchObject({ type: "jhewar", pcs: 2, grossWt: 25.5, supplierNetWt: null, secretCode: "K5", labour: 25, purchaseRateKg: null, supplier: "", purchaseDate: null, tagAuto: true });
     // the owner's has the purchaser weight and both labours
     expect(sheetToRows(templateTable("jhewar", true), "jhewar").rows[0]).toMatchObject({ grossWt: 25.5, supplierNetWt: 25.7, purchaseRateKg: 152000, purchaseLabourG: 10, labour: 25 });
     // MRP: per-piece prices become totals for the entry
@@ -20,8 +20,8 @@ describe("stock import", () => {
     expect(e.rows.map((r) => r.grossWt > 0)).toEqual([true, false]);
   });
   it("gives each segment only its own columns, without Type or purchase rates", () => {
-    expect(templateFields("925")).toEqual(["item", "pcs", "net", "purity", "labour", "tag", "note"]);
-    expect(templateFields("925", true)).toEqual(["item", "pcs", "snet", "net", "purity", "prate", "plabour", "labour", "tag", "note"]);
+    expect(templateFields("925")).toEqual(["item", "pcs", "net", "purity", "secret", "labour", "tag", "note"]);
+    expect(templateFields("925", true)).toEqual(["item", "pcs", "snet", "net", "purity", "secret", "prate", "plabour", "labour", "tag", "note"]);
     // nothing about the purchase reaches a staff member's file
     expect(JSON.stringify(templateSheets("925"))).not.toMatch(/Purchaser|Purchase (Labour )?Rate/);
     expect(templateFields("mrp")).toEqual(["item", "pcs", "sale", "tag", "note"]);

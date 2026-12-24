@@ -85,6 +85,13 @@
       "when": 1798021361104,
       "tag": "0011_supplier_net_weight",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798093124308,
+      "tag": "0012_secret_code",
+      "breakpoints": true
     }
   ]
 }

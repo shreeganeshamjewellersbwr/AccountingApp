@@ -29,6 +29,7 @@ export type ItemFormInitial = Partial<{
   lessWt: number;
   supplierNetWt: number | null;
   purity: number;
+  secretCode: string;
   labourType: string;
   labour: number;
   stoneCharge: number;
@@ -89,6 +90,7 @@ export function ItemForm(p: Props) {
   // what the purchaser says it weighs: owner only, for the report
   const [supplierNet, setSupplierNet] = useState(s(i.supplierNetWt));
   const [purity, setPurity] = useState(String(i.purity ?? p.defaults.purity));
+  const [secret, setSecret] = useState(i.secretCode ?? "");
   // new stock takes labour per gram; an older entry keeps its own kind
   const labourType: "per_gram" | "fixed" = p.mode === "edit" && i.labourType === "fixed" ? "fixed" : "per_gram";
   const [labour, setLabour] = useState(s(i.labour ?? p.defaults.labour));
@@ -209,6 +211,7 @@ export function ItemForm(p: Props) {
       lessWt: 0,
       supplierNetWt: num(supplierNet) > 0 ? num(supplierNet) : null,
       purity: num(purity),
+      secretCode: secret.trim(),
       labourType,
       labour: num(labour),
       stoneCharge: num(i.stoneCharge ?? 0),
@@ -257,6 +260,7 @@ export function ItemForm(p: Props) {
         setSize("");
         setNetIn("");
         setSupplierNet("");
+        setSecret("");
         setPPrice("");
         setPPriceManual(false);
         setPhotoUrl(null);
@@ -463,6 +467,13 @@ export function ItemForm(p: Props) {
                 </div>
                 <p className="mt-2 text-[12.5px] text-muted">{t("Shown on the tag and bill; the price is on net weight.", "टैग और बिल पर दिखेगा; कीमत नेट वज़न पर है।")}</p>
               </div>
+              <Field
+                className="mt-4 sm:w-1/2 sm:pr-1.5"
+                label={t("Secret code", "सीक्रेट कोड")}
+                hint={`${t("On the tag", "टैग पर")}: ${purityOptions().find((o) => o.value === num(purity))?.label ?? purity} (${secret.trim() || "…"})`}
+              >
+                <Input value={secret} maxLength={8} onChange={(e) => setSecret(e.target.value)} placeholder={t("Optional", "ज़रूरी नहीं")} autoComplete="off" spellCheck={false} />
+              </Field>
             </Card>
 
             {/* purchase (owner) */}

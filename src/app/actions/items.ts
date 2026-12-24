@@ -40,6 +40,7 @@ const itemInput = (t: T) =>
     .number()
     .gt(0, t("Enter the purity (tunch)", "टंच डालें"))
     .max(100, t("Purity cannot be over 100%", "टंच 100% से ज़्यादा नहीं")),
+  secretCode: z.string().trim().max(8, t("The secret code can be 8 letters at most", "सीक्रेट कोड 8 अक्षर तक")).optional(),
   labourType: z.enum(["per_gram", "fixed"]).default("per_gram"),
   labour: z.number().min(0).max(100_000_000).default(0),
   stoneCharge: z.number().min(0).max(100_000_000).default(0),
@@ -106,6 +107,7 @@ function entryValues(v: ItemInput, isOwner: boolean, basis: ReturnType<typeof ba
     // from staff, or not sent (an old open page) = keep what the entry has
     ...(!isOwner || v.supplierNetWt === undefined ? {} : { supplierNetWt: !byPiece && v.supplierNetWt ? v.supplierNetWt : null }),
     purity: v.purity,
+    ...(v.secretCode === undefined ? {} : { secretCode: byPiece ? "" : v.secretCode }),
     fineWt: fine,
     labourType: v.labourType,
     labour: v.labour,

@@ -114,6 +114,8 @@ export const items = pgTable(
     /** purchaser net weight (what the supplier says): owner only, for the reports, never used in a price or cost */
     supplierNetWt: wt("supplier_net_wt"),
     purity: pct("purity").notNull(),
+    /** the shop's own secret code, printed on the tag in brackets after the purity: "60-70 (K5)" */
+    secretCode: text("secret_code").notNull().default(""),
     fineWt: wt("fine_wt").notNull(),
     labourType: text("labour_type").notNull().default("per_gram"), // per_gram | fixed
     labour: money("labour").notNull().default(0),

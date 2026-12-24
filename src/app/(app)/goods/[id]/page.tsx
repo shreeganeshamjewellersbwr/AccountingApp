@@ -139,6 +139,7 @@ export default async function ItemPage({ params }: PageProps<"/goods/[id]">) {
                   </>
                 )}
                 <Row label={t("Purity", "टंच")} value={purityLabel(item.purity)} />
+                {item.secretCode && <Row label={t("Secret code", "सीक्रेट कोड")} value={item.secretCode} />}
                 <Row label={t("Fine", "फाइन")} value={grams(item.fineWt)} strong />
               </div>
               <div>

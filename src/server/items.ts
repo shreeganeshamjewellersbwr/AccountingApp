@@ -196,6 +196,7 @@ export function labelColumns(isOwner: boolean) {
     grossWt: items.grossWt,
     netWt: items.netWt,
     purity: items.purity,
+    secretCode: items.secretCode,
     pcs: items.pcs,
     labourType: items.labourType,
     labour: items.labour,

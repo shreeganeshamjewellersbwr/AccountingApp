@@ -77,6 +77,8 @@ export type LabelItem = {
   grossWt: number;
   netWt: number;
   purity: number;
+  /** printed in brackets after the purity */
+  secretCode: string;
   pcs: number;
   labourType: string;
   labour: number;
@@ -106,7 +108,7 @@ function labelText(item: LabelItem, fields: LabelField[], lang: "en" | "hi", pri
   if (on.has("weight")) bits.push(`N ${g3(item.netWt)}g`);
   if (on.has("gross")) bits.push(`G ${g3(item.grossWt)}g`);
   if (on.has("pcs") && item.pcs > 1) bits.push(`${item.pcs} ${tr("pcs", "पीस")}`);
-  if (on.has("purity")) bits.push(purityLabel(item.purity));
+  if (on.has("purity")) bits.push(purityOnTag(item));
   if (on.has("labour") && item.labour > 0) bits.push(`${tr("L", "म")} ₹${item.labour}${item.labourType === "fixed" ? "" : "/g"}`);
   if (on.has("price") && item.fixedSalePrice) bits.push(`₹${inr(item.fixedSalePrice)}`);
   if (on.has("supplier") && item.supplier) bits.push(item.supplier);
@@ -116,6 +118,9 @@ function labelText(item: LabelItem, fields: LabelField[], lang: "en" | "hi", pri
 }
 
 const g3 = (n: number) => n.toFixed(3);
+
+/** "60-70 (K5)": the purity, then the shop's secret code when there is one */
+const purityOnTag = (item: LabelItem) => `${purityLabel(item.purity)}${item.secretCode ? ` (${item.secretCode})` : ""}`;
 
 function Code({ value, type, className, moduleMm = MODULE_MM }: { value: string; type: CodeType; className?: string; moduleMm?: number }) {
   const svgRef = useRef<SVGSVGElement>(null);
@@ -233,9 +238,7 @@ export function Label({
               <div className="truncate text-[10pt] font-bold">MRP ₹{mrp != null ? inr(mrp) : "—"}</div>
             ) : (
               <>
-                <div className="truncate">
-                  {tr("Purity", "टंच")} {purityLabel(item.purity)}
-                </div>
+                <div className="truncate">{purityOnTag(item)}</div>
                 <div className="truncate">{labour}</div>
                 <div className="truncate">
                   {tr("Net", "नेट")} {g3(item.netWt)} g
