@@ -5,7 +5,7 @@
  *
  * The tag is drawn the way the owner approved on paper (Dec 2026): drawn at 4× (32 px per mm),
  * shrunk evenly to the printer's 8 dots per mm, black where the average is under 150; the front
- * block (barcode, tag no, logo, supplier · PR) moved 5 mm in from the tag's edge, everything 7 dots
+ * block (barcode, tag no, logo, supplier · MR) moved 5 mm in from the tag's edge, everything 7 dots
  * down from the top; turned 180° and laid at the far end of the 102 mm tag. Darkness 8, speed 3.
  * The page size is not sent: the printer keeps the tag length and gap it measured (GAPDETECT).
  */

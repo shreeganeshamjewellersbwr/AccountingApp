@@ -33,7 +33,7 @@ type S = {
 
 /** shows what each digit becomes, and a sample rate, so the owner can check the code */
 function priceCodeHint(code: string, t: (en: string, hi: string) => string): string {
-  if (!code) return t("Empty: tags show PR as plain numbers like 2.60", "खाली: टैग पर PR सीधे अंकों में, जैसे 2.60");
+  if (!code) return t("Empty: tags show MR as plain numbers like 2.60", "खाली: टैग पर MR सीधे अंकों में, जैसे 2.60");
   if (!isValidPriceCode(code)) return t("Needs 10 different letters", "10 अलग-अलग अक्षर चाहिए");
   const map = [...CODE_DIGITS].map((d, i) => `${d}=${code[i]}`).join(" ");
   return `${map} · 2.60 → ${prOnTag(260_000, code)}`;

@@ -21,7 +21,7 @@ export function encodeDigits(text: string, code: string): string {
   return text.replace(/\d/g, (d) => code[CODE_DIGITS.indexOf(d)]);
 }
 
-/** what the tag prints after "PR" */
+/** what the tag prints after "MR" (the purchase rate) */
 export function prOnTag(rateKg: number, code: string): string {
   return encodeDigits(rateInLakh(rateKg), code);
 }

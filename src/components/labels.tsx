@@ -33,8 +33,8 @@ export const TEMPLATES: Record<
     name: { en: "Two-sided folding tag (front + back)", hi: "दो तरफ़ा मोड़ने वाला टैग (आगे + पीछे)" },
     size: { en: "91 × 15 mm, with tail", hi: "91 × 15 mm, पूँछ वाला" },
     hint: {
-      en: "Front: barcode, logo, party, PR · Back: item, purity, Sil+, net weight · Tail left blank",
-      hi: "आगे: बारकोड, लोगो, पार्टी, PR · पीछे: आइटम, टंच, Sil+, नेट वज़न · पूँछ खाली",
+      en: "Front: barcode, logo, party, MR · Back: item, purity, Sil+, net weight · Tail left blank",
+      hi: "आगे: बारकोड, लोगो, पार्टी, MR · पीछे: आइटम, टंच, Sil+, नेट वज़न · पूँछ खाली",
     },
     // 91 mm: the printer’s widest print; the tag’s text only uses the first 68 mm
     // measured on the shop's tag (2026-12-23): 15 mm wide, body 70 mm (fold at 35), tail 32 mm
@@ -112,7 +112,7 @@ function labelText(item: LabelItem, fields: LabelField[], lang: "en" | "hi", pri
   if (on.has("labour") && item.labour > 0) bits.push(`${tr("L", "म")} ₹${item.labour}${item.labourType === "fixed" ? "" : "/g"}`);
   if (on.has("price") && item.fixedSalePrice) bits.push(`₹${inr(item.fixedSalePrice)}`);
   if (on.has("supplier") && item.supplier) bits.push(item.supplier);
-  if (on.has("prate") && item.purchaseRateKg) bits.push(`${tr("PR", "खभा")} ${prOnTag(item.purchaseRateKg, priceCode)}`);
+  if (on.has("prate") && item.purchaseRateKg) bits.push(`${tr("MR", "खभा")} ${prOnTag(item.purchaseRateKg, priceCode)}`);
   if (on.has("plabour") && item.purchaseLabourG != null) bits.push(`${tr("PL", "खम")} ${item.purchaseLabourG}`);
   return { title, bits };
 }
@@ -205,10 +205,10 @@ export function Label({
     const mrpCost = perPc(item.purchasePrice);
     const pr = isMrp
       ? mrpCost != null
-        ? `PR ${encodeDigits(String(mrpCost), priceCode)}`
+        ? `MR ${encodeDigits(String(mrpCost), priceCode)}`
         : ""
       : item.purchaseRateKg
-        ? `PR ${prOnTag(item.purchaseRateKg, priceCode)}`
+        ? `MR ${prOnTag(item.purchaseRateKg, priceCode)}`
         : "";
     const front = [item.supplier, pr].filter(Boolean).join(" · ");
     return (

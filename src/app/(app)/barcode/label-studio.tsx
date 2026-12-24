@@ -248,7 +248,7 @@ export function LabelStudio({
             <div className="mb-1 font-medium">{tr("What this tag prints", "इस टैग पर क्या छपेगा")}</div>
             <div>
               <b>{tr("Front", "आगे")}:</b> {isOwner
-                ? tr("barcode, logo, tag no., party name, purchase rate (PR)", "बारकोड, लोगो, टैग नं., पार्टी का नाम, खरीद भाव (PR)")
+                ? tr("barcode, logo, tag no., party name, purchase rate (MR)", "बारकोड, लोगो, टैग नं., पार्टी का नाम, खरीद भाव (MR)")
                 : tr("barcode, logo, tag no.", "बारकोड, लोगो, टैग नं.")}
             </div>
             <div>
