@@ -18,6 +18,7 @@ import { typeTag } from "@/lib/tag-prefix";
 import { getT } from "@/server/i18n";
 import { storePhoto } from "@/server/photos";
 import { basisOf } from "@/server/settings";
+import { supplierSaver } from "@/server/suppliers";
 import type { RateItem, RateRow } from "@/lib/stock-import";
 
 const optMoney = z.number().min(0).max(100_000_000).nullable().optional();
@@ -175,9 +176,10 @@ export async function saveItem(raw: ItemInputType): Promise<ActionResult<{ id: n
     const values = entryValues(v, user.isOwner, basisOf(), t);
 
     const result = await db.transaction(async (tx) => {
+      const supplierOf = supplierSaver(tx);
       if (v.id) {
         const [existing] = await tx
-          .select({ id: items.id, tag: items.tag, type: items.type, soldWt: items.soldWt, soldPcs: items.soldPcs })
+          .select({ id: items.id, tag: items.tag, type: items.type, supplier: items.supplier, soldWt: items.soldWt, soldPcs: items.soldPcs })
           .from(items)
           .where(eq(items.id, v.id))
           .for("update");
@@ -199,12 +201,15 @@ export async function saveItem(raw: ItemInputType): Promise<ActionResult<{ id: n
         if (tag !== existing.tag && (await tagTaken(tx, tag, v.id))) {
           throw new Error(t(`Tag ${tag} is already on another item.`, `टैग ${tag} पहले से किसी और आइटम पर है।`));
         }
+        // an unchanged supplier stays as it is, also one taken off the list
+        if (values.supplier !== existing.supplier) values.supplier = await supplierOf(values.supplier);
         await tx
           .update(items)
           .set({ ...values, tag, updatedAt: new Date() })
           .where(eq(items.id, v.id));
         return { id: v.id, tag };
       }
+      values.supplier = await supplierOf(values.supplier);
       return insertEntry(tx, values, v, user.name, t);
     });
 
@@ -242,8 +247,10 @@ export async function importItems(
 
     const tags = await db.transaction(async (tx) => {
       const out: string[] = [];
+      const supplierOf = supplierSaver(tx);
       for (const p of prepared) {
         try {
+          p.values.supplier = await supplierOf(p.values.supplier);
           out.push((await insertEntry(tx, p.values, p.v, user.name, t)).tag);
         } catch (e) {
           throw new Error(`${p.at}: ${errorMessage(e, t)}`);
@@ -338,6 +345,7 @@ export async function savePurchaseRates(rows: RateRow[]): Promise<ActionResult<{
     const basis = basisOf();
     const count = await db.transaction(async (tx) => {
       let n = 0;
+      const supplierOf = supplierSaver(tx);
       for (const r of rows) {
         const at = t(`Row ${r.row} (${r.tag})`, `लाइन ${r.row} (${r.tag})`);
         // supplier / date / bill no: only what was filled; empty keeps what the entry has
@@ -362,6 +370,7 @@ export async function savePurchaseRates(rows: RateRow[]): Promise<ActionResult<{
           if (snet) details.supplierNetWt = snet;
           if (sell && (sell !== it.labour || it.labourType !== "per_gram")) Object.assign(details, { labour: sell, labourType: "per_gram" });
         }
+        if (details.supplier && details.supplier !== it.supplier) details.supplier = await supplierOf(details.supplier);
         // the file comes with what is already known: only real changes are saved and counted
         for (const k of Object.keys(details) as (keyof typeof details)[]) if (details[k] === it[k]) delete details[k];
         const lab = typedLab ?? it.purchaseLabourG ?? 0;

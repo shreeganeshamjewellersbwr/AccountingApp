@@ -113,6 +113,13 @@
       "when": 1798094412318,
       "tag": "0015_clear_expenses",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798094821380,
+      "tag": "0016_suppliers",
+      "breakpoints": true
     }
   ]
 }

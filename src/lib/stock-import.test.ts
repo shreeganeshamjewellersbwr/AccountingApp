@@ -7,7 +7,7 @@ describe("stock import", () => {
     const w = sheetToRows(templateTable("jhewar"), "jhewar");
     expect(w.errors).toEqual([]);
     expect(w.rows).toHaveLength(2);
-    expect(w.rows[0]).toMatchObject({ type: "jhewar", pcs: 2, grossWt: 25.5, supplierNetWt: null, secretCode: "K5", labour: 25, purchaseRateKg: null, supplier: "", purchaseDate: null, tagAuto: true });
+    expect(w.rows[0]).toMatchObject({ type: "jhewar", pcs: 2, grossWt: 25.5, supplierNetWt: null, secretCode: "K5", labour: 25, purchaseRateKg: null, supplier: "Ramesh Silver", purchaseDate: null, tagAuto: true });
     // the owner's has the purchaser weight and both labours
     expect(sheetToRows(templateTable("jhewar", true), "jhewar").rows[0]).toMatchObject({ grossWt: 25.5, supplierNetWt: 25.7, purchaseRateKg: 152000, purchaseLabourG: 10, labour: 25 });
     // MRP: per-piece prices become totals for the entry
@@ -20,11 +20,11 @@ describe("stock import", () => {
     expect(e.rows.map((r) => r.grossWt > 0)).toEqual([true, false]);
   });
   it("gives each segment only its own columns, without Type or purchase rates", () => {
-    expect(templateFields("925")).toEqual(["item", "pcs", "net", "purity", "secret", "labour", "tag", "note"]);
-    expect(templateFields("925", true)).toEqual(["item", "pcs", "snet", "net", "purity", "secret", "prate", "plabour", "labour", "tag", "note"]);
+    expect(templateFields("925")).toEqual(["item", "pcs", "net", "purity", "secret", "labour", "supplier", "tag", "note"]);
+    expect(templateFields("925", true)).toEqual(["item", "pcs", "snet", "net", "purity", "secret", "prate", "plabour", "labour", "supplier", "tag", "note"]);
     // nothing about the purchase reaches a staff member's file
     expect(JSON.stringify(templateSheets("925"))).not.toMatch(/Purchaser|Purchase (Labour )?Rate/);
-    expect(templateFields("mrp")).toEqual(["item", "pcs", "sale", "tag", "note"]);
+    expect(templateFields("mrp")).toEqual(["item", "pcs", "sale", "supplier", "tag", "note"]);
     expect(templateFields("murti")).toContain("sale");
     expect(templateFields("murti")).toContain("net");
     const [stock, example, help] = templateSheets("jhewar");
@@ -53,6 +53,11 @@ describe("stock import", () => {
     expect(xml).toContain('sqref="D2:D2000"');
     expect(xml.indexOf("</sheetData>")).toBeLessThan(xml.indexOf("<dataValidations"));
     expect(xml.indexOf("<dataValidations")).toBeLessThan(xml.indexOf("<pageMargins"));
+    // no suppliers in the list yet: no dropdown, any name can be typed
+    expect(xml).not.toContain("$C$");
+    const sup = templateDropdowns("jhewar", own, true, ["Ajmer", "Ramesh"]).files.transform["xl/worksheets/sheet{id}.xml"].transform("<worksheet><sheetData/></worksheet>", { sheet: "Zewar" });
+    expect(sup).toContain("<formula1>Lists!$C$2:$C$3</formula1>");
+    expect(sup).toContain(`sqref="${String.fromCharCode(65 + templateFields("jhewar", true).indexOf("supplier"))}2:`);
     // other sheets are left alone, and Lists is hidden
     expect(t["xl/worksheets/sheet{id}.xml"].transform("<worksheet><sheetData/></worksheet>", { sheet: "Example" })).not.toContain("dataValidations");
     expect(t["xl/workbook.xml"].transform('<sheets><sheet r:id="rId4" sheetId="4" name="Lists"/></sheets>')).toContain('name="Lists" state="hidden"');

@@ -69,9 +69,10 @@ export function templateNotes(segment?: BillType, owner = false): string[] {
       ...(m !== "mrp" ? [...WEIGHT_NOTES, ...(owner ? OWNER_NOTES : []), `Purity: ${purityOptions().map((o) => o.label).join(", ")}`] : []),
       ...(m === "mrp" ? ["MRP = ₹ per piece. Pcs = how many pieces"] : []),
       ...(m === "either" ? ["Sold by weight: fill S Net Weight and Purity, leave MRP empty. Sold at MRP: fill MRP, leave the weight empty"] : []),
+      "Supplier = choose from the list. A new supplier? Add it first in the app (Add stock → Suppliers), then download this Excel again",
       owner
-        ? "Supplier, purchase date and bill no are not needed here: fill them later (Stock page → Download Excel)"
-        : "Supplier, purchase date, bill no and purchase rates are not needed here: the owner fills them later",
+        ? "Purchase date and bill no are not needed here: fill them later (Stock page → Download Excel); the supplier will already be there"
+        : "Purchase date, bill no and purchase rates are not needed here: the owner fills them later",
       "Tag empty = next tag number automatically",
     ];
   }
@@ -361,6 +362,7 @@ export function templateFields(segment: BillType, owner = false): ImportField[] 
     "pcs",
     ...(m === "mrp" ? [] : weight),
     ...(m === "mrp" || m === "either" ? (["sale"] as ImportField[]) : []),
+    "supplier",
     "tag",
     "note",
   ];
@@ -421,9 +423,9 @@ export function itemChoices(segment: BillType, own: string[] = []): string[] {
 /**
  * One segment's Excel template: sheet 1 (named after the segment) to fill, with only the column names,
  * sheet 2 "Example" filled in, sheet 3 "How to fill", and a hidden "Lists" sheet for the dropdowns.
- * Only sheet 1 is read back. Write it with `{ features: [templateDropdowns(segment, own, owner)] }`.
+ * Only sheet 1 is read back. Write it with `{ features: [templateDropdowns(segment, own, owner, suppliers)] }`.
  */
-export function templateSheets(segment: BillType, own: string[] = [], owner = false) {
+export function templateSheets(segment: BillType, own: string[] = [], owner = false, suppliers: string[] = []) {
   const seg = findSegment(segment);
   const fields = templateFields(segment, owner);
   const head = fields.map((f) => headCell(colName(f)));
@@ -432,27 +434,27 @@ export function templateSheets(segment: BillType, own: string[] = [], owner = fa
     [`How to fill the ${seg?.en ?? "stock"} sheet`],
     [null],
     ...templateNotes(segment, owner).map((n) => ["• " + n]),
-    ["• Item and Purity: click the cell and choose from its list (the small arrow). A new item? The owner adds it in Settings first."],
+    ["• Item, Purity and Supplier: click the cell and choose from its list (the small arrow). A new item? The owner adds it in Settings first."],
     ["• One row = one stock entry = one tag. Keep the first row (column names) and the sheet name as they are."],
     ["• See the Example sheet. Then save the file and choose it in the app."],
   ];
   const items = itemChoices(segment, own);
   const purity = purityOptions().map((o) => o.label);
-  const lists: TemplateCell[][] = [["Items", "Purity"]];
-  for (let i = 0; i < Math.max(items.length, purity.length); i++) lists.push([items[i] ?? null, purity[i] ?? null]);
+  const lists: TemplateCell[][] = [["Items", "Purity", "Suppliers"]];
+  for (let i = 0; i < Math.max(items.length, purity.length, suppliers.length); i++) lists.push([items[i] ?? null, purity[i] ?? null, suppliers[i] ?? null]);
   return [
     { sheet: sheetName(seg?.en ?? "Stock"), data: [head], columns, stickyRowsCount: 1 },
     { sheet: "Example", data: [head, ...exampleRows(segment).map((r) => fields.map((f) => cellOf(r[f])))], columns, stickyRowsCount: 1 },
     { sheet: "How to fill", data: help, columns: [{ width: 110 }] },
-    { sheet: LISTS_SHEET, data: lists.map((r) => r.map((v) => (v == null ? null : { value: String(v), type: String }))), columns: [{ width: 30 }, { width: 12 }] },
+    { sheet: LISTS_SHEET, data: lists.map((r) => r.map((v) => (v == null ? null : { value: String(v), type: String }))), columns: [{ width: 30 }, { width: 12 }, { width: 30 }] },
   ];
 }
 
 const colLetter = (i: number) => String.fromCharCode(65 + i);
 const xmlEscape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** Excel dropdowns for a segment's template: Item and Purity choose from the hidden Lists sheet */
-export function templateDropdowns(segment: BillType, own: string[] = [], owner = false) {
+/** Excel dropdowns for a segment's template: Item, Purity and Supplier choose from the hidden Lists sheet */
+export function templateDropdowns(segment: BillType, own: string[] = [], owner = false, suppliers: string[] = []) {
   const seg = findSegment(segment);
   const fillSheet = sheetName(seg?.en ?? "Stock");
   const fields = templateFields(segment, owner);
@@ -470,6 +472,7 @@ export function templateDropdowns(segment: BillType, own: string[] = [], owner =
   const rules = [
     rule("item", "A", items, "Choose the item", "Choose the item from the list. A new item? The owner adds it in Settings first."),
     rule("purity", "B", purity, "Choose the purity", "Choose the purity from the list."),
+    rule("supplier", "C", suppliers.length, "Choose the supplier", "Choose the supplier from the list. A new supplier? Add it in the app first: Add stock, Suppliers."),
   ].filter(Boolean);
   return {
     files: {

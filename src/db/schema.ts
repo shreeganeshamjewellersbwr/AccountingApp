@@ -258,6 +258,17 @@ export const products = pgTable(
   (t) => [uniqueIndex("products_type_name_idx").on(t.type, sql`lower(${t.name})`)],
 );
 
+/* the shop's suppliers: the choices when adding stock and in its Excel (stock keeps the name as text) */
+export const suppliers = pgTable(
+  "suppliers",
+  {
+    id: serial("id").primaryKey(),
+    name: text("name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("suppliers_name_idx").on(sql`lower(${t.name})`)],
+);
+
 /* ───────────── credit payments received (उधार जमा) ───────────── */
 export const payments = pgTable(
   "payments",

@@ -14,7 +14,7 @@ import { stockSegments } from "@/lib/segments";
 import { parseCsv, RATES_SHEET, segmentFromSheet, sheetToRows, templateDropdowns, templateNotes, templateSheets, type ImportResult } from "@/lib/stock-import";
 
 /** add many stock entries of one segment at once from an Excel (.xlsx) file */
-export function StockImport({ defaultType, products = {}, isOwner }: { defaultType?: string; products?: Record<string, string[]>; isOwner: boolean }) {
+export function StockImport({ defaultType, products = {}, suppliers = [], isOwner }: { defaultType?: string; products?: Record<string, string[]>; suppliers?: string[]; isOwner: boolean }) {
   const router = useRouter();
   const t = useT();
   const lang = useLang();
@@ -32,8 +32,8 @@ export function StockImport({ defaultType, products = {}, isOwner }: { defaultTy
     try {
       const { default: writeXlsxFile } = await import("write-excel-file/browser");
       const own = products[segment] ?? [];
-      // Item and Purity come as dropdowns, so the names always match the app
-      const blob = await writeXlsxFile(templateSheets(segment, own, isOwner), { features: [templateDropdowns(segment, own, isOwner)] } as never).toBlob();
+      // Item, Purity and Supplier come as dropdowns, so the names always match the app
+      const blob = await writeXlsxFile(templateSheets(segment, own, isOwner, suppliers), { features: [templateDropdowns(segment, own, isOwner, suppliers)] } as never).toBlob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -102,7 +102,7 @@ export function StockImport({ defaultType, products = {}, isOwner }: { defaultTy
 
   const rows = result?.rows ?? [];
   return (
-    <Card className="mb-4 p-4 sm:p-5">
+    <Card className="mb-4 w-full min-w-0 p-4 sm:p-5">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <h3 className="font-display text-[16px] font-semibold text-ink">{t("Add stock from Excel", "Excel से स्टॉक जोड़ें")}</h3>

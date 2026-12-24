@@ -6,7 +6,8 @@ import { PageHeader } from "@/components/ui";
 import { requireUser } from "@/server/auth";
 import { catLabel } from "@/lib/categories";
 import { makeT } from "@/lib/i18n";
-import { getItem, supplierNames } from "@/server/items";
+import { getItem } from "@/server/items";
+import { supplierList } from "@/server/suppliers";
 import { shopProducts } from "@/server/products";
 import { basisOf, loadRate, loadSettings } from "@/server/settings";
 import { ItemForm } from "../../item-form";
@@ -18,7 +19,7 @@ export default async function EditItemPage({ params }: PageProps<"/goods/[id]/ed
   const user = await requireUser();
   const item = await getItem(Number(id));
   if (!item) notFound();
-  const [settings, rate, suppliers, extra] = await Promise.all([loadSettings(), loadRate(), supplierNames(), shopProducts()]);
+  const [settings, rate, suppliers, extra] = await Promise.all([loadSettings(), loadRate(), supplierList(), shopProducts()]);
 
   return (
     <>

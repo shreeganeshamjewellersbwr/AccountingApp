@@ -1,6 +1,9 @@
 /** the supplier filter's value for stock without a supplier name */
 export const NO_SUPPLIER = "__none";
 
+/** no spaces around, single ones inside */
+export const cleanSupplier = (name: string) => name.trim().replace(/\s+/g, " ");
+
 /** "Ajmer", "ajmer " and "AJMER" are one supplier: keeps the first spelling */
 export function uniqueSuppliers(names: string[]): string[] {
   const seen = new Map<string, string>();

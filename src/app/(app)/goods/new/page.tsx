@@ -4,11 +4,13 @@ import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/ui";
 import { requireUser } from "@/server/auth";
 import { makeT } from "@/lib/i18n";
-import { getItem, supplierNames } from "@/server/items";
+import { getItem } from "@/server/items";
+import { supplierList } from "@/server/suppliers";
 import { shopProducts } from "@/server/products";
 import { basisOf, loadRate, loadSettings } from "@/server/settings";
 import { ItemForm, type ItemFormInitial } from "../item-form";
 import { StockImport } from "../stock-import";
+import { SuppliersButton } from "../suppliers-button";
 
 export const metadata: Metadata = { title: "Add stock" };
 
@@ -20,7 +22,7 @@ export default async function NewItemPage({ searchParams }: PageProps<"/goods/ne
   const [settings, rate, suppliers, extra, source] = await Promise.all([
     loadSettings(),
     loadRate(),
-    supplierNames(),
+    supplierList(),
     shopProducts(),
     copyId ? getItem(copyId) : Promise.resolve(null),
   ]);
@@ -67,7 +69,10 @@ export default async function NewItemPage({ searchParams }: PageProps<"/goods/ne
             : t("Type → item → net weight → supplier. Each entry gets a tag to print.", "प्रकार → आइटम → नेट वज़न → सप्लायर। हर एंट्री को एक टैग मिलेगा।")
         }
       />
-      {!source && <StockImport defaultType={typeof sp.type === "string" ? sp.type : undefined} products={extra} isOwner={user.isOwner} />}
+      <div className="flex flex-wrap items-start gap-x-2">
+        <SuppliersButton suppliers={suppliers} isOwner={user.isOwner} />
+        {!source && <StockImport defaultType={typeof sp.type === "string" ? sp.type : undefined} products={extra} suppliers={suppliers} isOwner={user.isOwner} />}
+      </div>
       <ItemForm
         mode="new"
         initial={initial}
