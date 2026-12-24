@@ -6,7 +6,7 @@
  * The tag is drawn the way the owner approved on paper (Dec 2026): drawn at 4× (32 px per mm),
  * shrunk evenly to the printer's 8 dots per mm, black where the average is under 150; the front
  * block (barcode, tag no, logo, supplier · MR) moved 5 mm in from the tag's edge, everything 7 dots
- * down from the top; turned 180° and laid at the far end of the 102 mm tag. Darkness 8, speed 3.
+ * down from the top, everything 4 dots to the left; turned 180° and laid at the far end of the 102 mm tag. Darkness 8, speed 3.
  * The tag size goes with every job: any print through the Windows driver leaves its own page (4 × 6 in)
  * in the printer, and tags printed after that skipped two blank ones each time.
  */
@@ -22,6 +22,8 @@ const SCALE = 4;
 /** front block: 5 mm in from the edge; whole print: 7 dots below the top */
 const FRONT_SHIFT = 40;
 const DOWN = 7;
+/** whole print half a mm to the left (owner's wish, 24 Dec 2026) */
+const LEFT = 4;
 /** the front block ends before this column, the back text starts after it */
 const FRONT_LIMIT = 300;
 
@@ -56,8 +58,8 @@ export function printerBits(
   for (let y = 0; y + down < H; y++) {
     for (let x = 0; x < W; x++) {
       if (!ink(x, y)) continue;
-      const nx = x <= lastFront ? x + shift : x;
-      if (nx >= W) continue;
+      const nx = (x <= lastFront ? x + shift : x) - LEFT;
+      if (nx < 0 || nx >= W) continue;
       const ny = y + down;
       // turned 180° and laid at the far end of the 102 mm line
       const X = LINE_W - 1 - nx;
